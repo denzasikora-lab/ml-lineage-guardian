@@ -9,6 +9,9 @@ const required = [
   "dist/health.json",
   "LICENSE",
   "examples/reports/risk-report.json",
+  "datahub/README.md",
+  "datahub/mcp.client.example.json",
+  "datahub/agent_context/lineage_guardian_agent.py",
 ];
 
 test("build contains the interactive demo and required submission artifacts", async () => {

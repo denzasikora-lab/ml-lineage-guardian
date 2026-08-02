@@ -51,6 +51,16 @@ flowchart LR
 
 The production-oriented split and API contracts are described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The current public demo has a static `/health.json` health document; a service-backed deployment would expose the same contract at `/api/health` and move scan execution behind an authenticated API.
 
+## DataHub integration
+
+The repository includes all three required DataHub layers under [`datahub/`](datahub/):
+
+- **DataHub OSS / Core Platform** — reproducible local quickstart for the metadata graph, GMS, UI, Elasticsearch, MySQL, and Kafka.
+- **DataHub MCP Server** — a self-hosted MCP client template for metadata search and lineage traversal through `mcp-server-datahub`.
+- **DataHub Agent Context Kit** — a read-only Python starter that builds context-aware lineage tools from `datahub-agent-context[langchain]`.
+
+Follow [docs/DATAHUB.md](docs/DATAHUB.md) to run the local Core platform, configure secrets locally, validate the Agent Context Kit connection, and attach the MCP server to an agent. The default code path is read-only; no DataHub mutation occurs without an explicit change.
+
 ## Sample outputs
 
 All examples are deterministic, synthetic, and free of secrets or PII. They model the same `customer_tenure_days` rename used in the interactive demo.

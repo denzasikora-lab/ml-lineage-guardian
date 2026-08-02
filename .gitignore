@@ -1,2 +1,5 @@
 dist/
 .DS_Store
+datahub/.env
+datahub/.venv/
+__pycache__/
