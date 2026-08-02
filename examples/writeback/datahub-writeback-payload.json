@@ -1,0 +1,18 @@
+{
+  "entityType": "dataset",
+  "entityUrn": "urn:li:dataset:(urn:li:dataPlatform:demo,orders_raw,PROD)",
+  "aspectName": "lineageGuardianFinding",
+  "aspect": {
+    "findingId": "C-01",
+    "severity": "CRITICAL",
+    "status": "OPEN",
+    "summary": "customer_tenure_days was renamed without a compatibility alias; churn_v4 is downstream.",
+    "affectedUrns": [
+      "urn:li:dataset:(urn:li:dataPlatform:demo,customer_360,PROD)",
+      "urn:li:dataset:(urn:li:dataPlatform:demo,churn_features,PROD)",
+      "urn:li:mlModel:churn_v4"
+    ],
+    "reportReference": "risk-report-c-01-2026-08-02",
+    "dryRun": true
+  }
+}

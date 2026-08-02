@@ -1,0 +1,7 @@
+{
+  "title": "[ML Lineage Guardian][Critical] Migrate customer_tenure_days consumers before source rename",
+  "body": "## Finding C-01\n\nA source column rename affects the served model `ml.churn_v4`.\n\n- **Severity:** critical\n- **Risk score:** 100\n- **Lineage:** `orders_raw → customer_360 → churn_features → churn_v4`\n- **Required action:** add a compatibility alias, migrate consumers, then validate model features.\n\nGenerated from deterministic synthetic fixture `risk-report-c-01-2026-08-02`.",
+  "labels": ["ml-lineage", "schema-change", "severity:critical"],
+  "assignees": ["team-commerce-data", "team-retention-ml"],
+  "metadata": { "finding_id": "C-01", "report_id": "risk-report-c-01-2026-08-02", "dry_run": true }
+}

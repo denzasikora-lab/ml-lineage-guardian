@@ -1,0 +1,41 @@
+{
+  "snapshot_id": "catalog-baseline-2026-08-02",
+  "generated_at": "2026-08-02T12:00:00Z",
+  "classification": "synthetic-demo-data",
+  "assets": [
+    {
+      "urn": "urn:mlg:dataset:warehouse.prod.orders_raw",
+      "kind": "source_table",
+      "owner": "team-commerce-data",
+      "schema_contract": {
+        "version": "2026.08.0",
+        "columns": [
+          { "name": "order_id", "type": "string", "nullable": false },
+          { "name": "customer_id", "type": "string", "nullable": false },
+          { "name": "customer_tenure_days", "type": "integer", "nullable": false }
+        ]
+      }
+    },
+    {
+      "urn": "urn:mlg:dataset:analytics.customer_360",
+      "kind": "transformation",
+      "owner": "team-customer-data",
+      "depends_on": ["urn:mlg:dataset:warehouse.prod.orders_raw"],
+      "uses_columns": ["customer_id", "customer_tenure_days"]
+    },
+    {
+      "urn": "urn:mlg:feature-group:ml.churn_features",
+      "kind": "feature_group",
+      "owner": "team-retention-ml",
+      "depends_on": ["urn:mlg:dataset:analytics.customer_360"],
+      "uses_columns": ["customer_tenure_days"]
+    },
+    {
+      "urn": "urn:mlg:model:ml.churn_v4",
+      "kind": "served_model",
+      "owner": "team-retention-ml",
+      "depends_on": ["urn:mlg:feature-group:ml.churn_features"],
+      "status": "serving"
+    }
+  ]
+}

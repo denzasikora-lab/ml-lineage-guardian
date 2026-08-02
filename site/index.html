@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#070b18" />
+    <meta name="description" content="ML Lineage Guardian detects breaking data changes before they put models at risk." />
+    <meta name="keywords" content="machine learning, data lineage, schema drift, ML governance, risk detection" />
+    <meta name="author" content="denzasikora-lab" />
+    <link rel="canonical" href="https://denzasikora-lab.github.io/ml-lineage-guardian/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="ML Lineage Guardian — Catch breaks before models feel them" />
+    <meta property="og:description" content="An interactive ML lineage risk demo with deterministic findings and remediation artifacts." />
+    <meta property="og:url" content="https://denzasikora-lab.github.io/ml-lineage-guardian/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ML Lineage Guardian" />
+    <meta name="twitter:description" content="Catch breaking data changes before they put models at risk." />
+    <title>ML Lineage Guardian — ML risk, made visible</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#demo">Skip to interactive demo</a>
+    <div class="noise" aria-hidden="true"></div>
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="ML Lineage Guardian home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>ml<span class="brand-faint">/</span>guardian</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#demo">Live demo</a>
+        <a href="#artifacts">Artifacts</a>
+      </nav>
+      <a class="button button-ghost nav-github" href="https://github.com/denzasikora-lab/ml-lineage-guardian" target="_blank" rel="noreferrer">View source <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main id="top">
+      <section class="hero section-shell">
+        <div class="hero-copy reveal">
+          <p class="eyebrow"><span class="pulse"></span> Lineage intelligence for production ML</p>
+          <h1>Catch breaks before <em>models</em> feel them.</h1>
+          <p class="lede">ML Lineage Guardian traces every upstream dependency, turns schema drift into an explainable risk signal, and ships the next-best remediation step.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#demo">Run the interactive demo <span aria-hidden="true">↓</span></a>
+            <a class="text-link" href="./health.json" target="_blank">View demo health <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="trust-row" aria-label="Product capabilities">
+            <span><b>01</b> Schema diffs</span><span><b>02</b> Blast radius</span><span><b>03</b> Actionable fixes</span>
+          </div>
+        </div>
+        <div class="hero-visual reveal delay-1" aria-label="A visual representation of an ML lineage scan">
+          <div class="scan-glow"></div>
+          <div class="visual-topline"><span class="live-dot"></span> Guard scan <span class="visual-time">12:04:36 UTC</span></div>
+          <div class="lineage-map">
+            <div class="map-node source-node"><span class="node-kicker">SOURCE</span><strong>orders_raw</strong><small>warehouse.prod</small></div>
+            <div class="map-node transform-node"><span class="node-kicker">TRANSFORM</span><strong>customer_360</strong><small>dbt • prod</small></div>
+            <div class="map-node feature-node"><span class="node-kicker">FEATURE</span><strong>churn_features</strong><small>feature store</small></div>
+            <div class="map-node model-node"><span class="node-kicker">MODEL</span><strong>churn_v4</strong><small>served</small></div>
+            <span class="map-line line-one"></span><span class="map-line line-two"></span><span class="map-line line-three"></span>
+            <span class="risk-beacon" title="Breaking change detected">!</span>
+          </div>
+          <div class="visual-footer"><span>Lineage coverage <b>98.4%</b></span><span class="risk-pill"><i></i> 1 critical change</span></div>
+        </div>
+      </section>
+
+      <section id="how-it-works" class="process section-shell reveal">
+        <div class="section-intro"><p class="eyebrow">A clearer path from change to confidence</p><h2>Move from an invisible dependency to a concrete decision.</h2></div>
+        <div class="process-grid">
+          <article><span class="process-number">01</span><h3>Observe</h3><p>Ingest catalog metadata, schema contracts, feature dependencies, and model consumers.</p><span class="process-arrow">→</span></article>
+          <article><span class="process-number">02</span><h3>Reason</h3><p>Compare changes against lineage paths to calculate exposure, severity, and confidence.</p><span class="process-arrow">→</span></article>
+          <article><span class="process-number">03</span><h3>Resolve</h3><p>Generate a review-ready remediation plan, migration SQL, configuration patch, and write-backs.</p></article>
+        </div>
+      </section>
+
+      <section id="demo" class="demo-section section-shell reveal" aria-labelledby="demo-title">
+        <div class="demo-heading"><div><p class="eyebrow">Interactive sandbox</p><h2 id="demo-title">Test the guardrail.</h2><p>All actions execute deterministically in your browser. No account, credentials, or data upload required.</p></div><div class="health-chip" id="health-status" role="status"><i></i> Checking demo health…</div></div>
+        <div class="demo-layout">
+          <aside class="control-panel" aria-label="Demo controls">
+            <div class="panel-label">Scenario controls</div>
+            <button class="control-button" id="reset-demo"><span class="control-icon">↺</span><span><b>Reset demo</b><small>Restore the known-safe baseline</small></span></button>
+            <button class="control-button control-warning" id="break-schema"><span class="control-icon">!</span><span><b>Simulate breaking change</b><small>Rename a lineage-critical column</small></span></button>
+            <button class="button button-primary scan-button" id="run-scan"><span class="scan-icon">✦</span> Run full scan</button>
+            <p class="control-note">Scenario: <strong id="scenario-name">baseline</strong><br />Data is synthetic and deterministic.</p>
+          </aside>
+          <section class="scan-console" aria-live="polite" aria-label="Scan results">
+            <div class="console-top"><span class="console-dots"><i></i><i></i><i></i></span><span>guardian / scan-runner</span><span class="console-run" id="run-id">READY</span></div>
+            <div class="console-body" id="console-log">
+              <p><span class="log-time">00:00:00</span><span class="log-ok">✓</span> Baseline catalog loaded <span class="muted">42 assets · 3 models</span></p>
+              <p><span class="log-time">00:00:00</span><span class="log-prompt">›</span> Choose a scenario, then run a full scan.</p>
+            </div>
+            <div class="finding-card baseline" id="finding-card">
+              <div class="finding-icon">✓</div><div><span class="finding-label">Baseline verified</span><h3 id="finding-title">No breaking lineage changes</h3><p id="finding-copy">All tracked schema contracts match the recorded baseline.</p></div><span class="severity-badge safe" id="severity-badge">SAFE</span>
+            </div>
+          </section>
+        </div>
+        <div class="impact-grid" id="impact-grid" hidden>
+          <div class="impact-title"><span class="signal-icon">↯</span><div><p class="eyebrow">Detected impact</p><h3>One source change. Four downstream assets at risk.</h3></div></div>
+          <div class="impact-items"><span><b>1</b> source table</span><span><b>2</b> transformations</span><span><b>1</b> served model</span></div>
+          <a class="text-link" href="https://github.com/denzasikora-lab/ml-lineage-guardian/blob/main/examples/reports/risk-report.json" target="_blank" rel="noreferrer">Inspect risk report <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
+      <section id="artifacts" class="artifacts section-shell reveal">
+        <div class="section-intro"><p class="eyebrow">Evidence judges can inspect</p><h2>Outputs designed for the next person in the chain.</h2><p>Every demo run maps to versioned, deterministic artifacts in the public repository.</p></div>
+        <div class="artifact-grid">
+          <a class="artifact-card" href="https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/baseline" target="_blank" rel="noreferrer"><span class="artifact-type">CATALOG</span><h3>Baseline lineage</h3><p>Contracted assets, owners, and model paths before change.</p><span>Open JSON <b>↗</b></span></a>
+          <a class="artifact-card feature-card" href="https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/breaking-change" target="_blank" rel="noreferrer"><span class="artifact-type">DIFF</span><h3>Breaking change</h3><p>Schema evolution, compatibility verdict, and precise blast radius.</p><span>Open JSON <b>↗</b></span></a>
+          <a class="artifact-card" href="https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/generated-fixes" target="_blank" rel="noreferrer"><span class="artifact-type">REMEDIATION</span><h3>Generated fixes</h3><p>Migration SQL, configuration patch, and owner-ready plan.</p><span>Open files <b>↗</b></span></a>
+        </div>
+      </section>
+
+      <section class="cta section-shell reveal"><div><p class="eyebrow">Ready for a real change event?</p><h2>Make your lineage<br />an early-warning system.</h2></div><div><a class="button button-primary" href="https://github.com/denzasikora-lab/ml-lineage-guardian" target="_blank" rel="noreferrer">Explore the repository <span aria-hidden="true">↗</span></a><p>Apache-2.0 licensed · Public demo deployment is automated with GitHub Pages.</p></div></section>
+    </main>
+    <footer><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>ml<span class="brand-faint">/</span>guardian</span></a><p>Detect the change. Explain the path. Ship the fix.</p><a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noreferrer">Apache-2.0</a></footer>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

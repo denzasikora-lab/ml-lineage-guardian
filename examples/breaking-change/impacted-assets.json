@@ -1,0 +1,30 @@
+{
+  "finding_id": "C-01",
+  "root_change": "warehouse.prod.orders_raw.customer_tenure_days renamed to tenure_days",
+  "blast_radius": {
+    "source_assets": 1,
+    "downstream_transformations": 2,
+    "served_models": 1,
+    "max_hops": 3
+  },
+  "impacted_assets": [
+    {
+      "urn": "urn:mlg:dataset:analytics.customer_360",
+      "kind": "transformation",
+      "impact": "references missing source column",
+      "hop": 1
+    },
+    {
+      "urn": "urn:mlg:feature-group:ml.churn_features",
+      "kind": "feature_group",
+      "impact": "feature expression resolves to null or fails",
+      "hop": 2
+    },
+    {
+      "urn": "urn:mlg:model:ml.churn_v4",
+      "kind": "served_model",
+      "impact": "model input contract is at risk",
+      "hop": 3
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "comparison_id": "diff-orders-raw-2026-08-02",
+  "baseline_contract": "2026.08.0",
+  "candidate_contract": "2026.08.1",
+  "asset": "urn:mlg:dataset:warehouse.prod.orders_raw",
+  "compatibility": "breaking",
+  "changes": [
+    {
+      "change_type": "column_renamed_without_alias",
+      "before": { "name": "customer_tenure_days", "type": "integer", "nullable": false },
+      "after": { "name": "tenure_days", "type": "integer", "nullable": false },
+      "compatibility_reason": "Downstream contracts reference customer_tenure_days and no compatibility alias or projection is declared.",
+      "severity": "critical"
+    }
+  ],
+  "generated_at": "2026-08-02T12:00:03Z"
+}
