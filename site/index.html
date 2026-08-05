@@ -4,17 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#070b18" />
-    <meta name="description" content="ML Lineage Guardian detects breaking data changes before they put models at risk." />
+    <meta name="description" content="ML Lineage Guardian shows exactly what breaks because of a data change and the concrete fix to ship first." />
     <meta name="keywords" content="machine learning, data lineage, schema drift, ML governance, risk detection" />
     <meta name="author" content="denzasikora-lab" />
     <link rel="canonical" href="https://denzasikora-lab.github.io/ml-lineage-guardian/" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="ML Lineage Guardian — Catch breaks before models feel them" />
-    <meta property="og:description" content="An interactive ML lineage risk demo with deterministic findings and remediation artifacts." />
+    <meta property="og:description" content="See what breaks because of a data change, why it breaks, and the concrete remediation to ship first." />
     <meta property="og:url" content="https://denzasikora-lab.github.io/ml-lineage-guardian/" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="ML Lineage Guardian" />
-    <meta name="twitter:description" content="Catch breaking data changes before they put models at risk." />
+    <meta name="twitter:description" content="See what breaks because of a data change and the concrete remediation to ship first." />
     <title>ML Lineage Guardian — ML risk, made visible</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -38,8 +38,8 @@
       <section class="hero section-shell">
         <div class="hero-copy reveal">
           <p class="eyebrow"><span class="pulse"></span> Lineage intelligence for production ML</p>
-          <h1>Catch breaks before <em>models</em> feel them.</h1>
-          <p class="lede">ML Lineage Guardian traces every upstream dependency, turns schema drift into an explainable risk signal, and ships the next-best remediation step.</p>
+          <h1>See what <em>breaks</em> before models do.</h1>
+          <p class="lede">We do not answer “can this change be approved?”. We answer: <strong>what will break because of this change, why, who is exposed, and exactly what to fix first.</strong></p>
           <div class="hero-actions">
             <a class="button button-primary" href="#demo">Run the interactive demo <span aria-hidden="true">↓</span></a>
             <a class="text-link" href="./health.json" target="_blank">View demo health <span aria-hidden="true">↗</span></a>
@@ -64,22 +64,22 @@
       </section>
 
       <section id="how-it-works" class="process section-shell reveal">
-        <div class="section-intro"><p class="eyebrow">A clearer path from change to confidence</p><h2>Move from an invisible dependency to a concrete decision.</h2></div>
+        <div class="section-intro"><p class="eyebrow">A clearer path from change to repair</p><h2>Move from an invisible dependency to a concrete fix.</h2></div>
         <div class="process-grid">
           <article><span class="process-number">01</span><h3>Observe</h3><p>Ingest catalog metadata, schema contracts, feature dependencies, and model consumers.</p><span class="process-arrow">→</span></article>
-          <article><span class="process-number">02</span><h3>Reason</h3><p>Compare changes against lineage paths to calculate exposure, severity, and confidence.</p><span class="process-arrow">→</span></article>
-          <article><span class="process-number">03</span><h3>Resolve</h3><p>Generate a review-ready remediation plan, migration SQL, configuration patch, and write-backs.</p></article>
+          <article><span class="process-number">02</span><h3>Explain breakage</h3><p>Name every affected transformation, feature, and model; explain the failure mode and risk score.</p><span class="process-arrow">→</span></article>
+          <article><span class="process-number">03</span><h3>Fix precisely</h3><p>Generate compatibility SQL, the consumer patch, validation checks, owner, and rollback.</p></article>
         </div>
       </section>
 
       <section id="demo" class="demo-section section-shell reveal" aria-labelledby="demo-title">
-        <div class="demo-heading"><div><p class="eyebrow">Interactive sandbox</p><h2 id="demo-title">Test the guardrail.</h2><p>All actions execute deterministically in your browser. No account, credentials, or data upload required.</p></div><div class="health-chip" id="health-status" role="status"><i></i> Checking demo health…</div></div>
+        <div class="demo-heading"><div><p class="eyebrow">Interactive impact analysis</p><h2 id="demo-title">What breaks, and what fixes it?</h2><p>Run this as a deterministic browser demo, or start the local API to use the same workflow with DataHub Core health and Agent Context Kit status.</p></div><div class="health-chip" id="health-status" role="status"><i></i> Checking demo health…</div></div>
         <div class="demo-layout">
           <aside class="control-panel" aria-label="Demo controls">
             <div class="panel-label">Scenario controls</div>
             <button class="control-button" id="reset-demo"><span class="control-icon">↺</span><span><b>Reset demo</b><small>Restore the known-safe baseline</small></span></button>
             <button class="control-button control-warning" id="break-schema"><span class="control-icon">!</span><span><b>Simulate breaking change</b><small>Rename a lineage-critical column</small></span></button>
-            <button class="button button-primary scan-button" id="run-scan"><span class="scan-icon">✦</span> Run full scan</button>
+            <button class="button button-primary scan-button" id="run-scan"><span class="scan-icon">✦</span> Show impact and fix</button>
             <p class="control-note">Scenario: <strong id="scenario-name">baseline</strong><br />Data is synthetic and deterministic.</p>
           </aside>
           <section class="scan-console" aria-live="polite" aria-label="Scan results">
@@ -98,6 +98,15 @@
           <div class="impact-items"><span><b>1</b> source table</span><span><b>2</b> transformations</span><span><b>1</b> served model</span></div>
           <a class="text-link" href="https://github.com/denzasikora-lab/ml-lineage-guardian/blob/main/examples/reports/risk-report.json" target="_blank" rel="noreferrer">Inspect risk report <span aria-hidden="true">↗</span></a>
         </div>
+        <section class="remediation-panel" id="remediation-panel" hidden aria-labelledby="remediation-title">
+          <div class="remediation-heading"><div><p class="eyebrow">Concrete remediation</p><h3 id="remediation-title">Add a compatibility alias before running the pipeline.</h3><p id="remediation-goal">Keep existing ML consumers working while they migrate to the new column.</p></div><span class="severity-badge critical-badge">DO NOW</span></div>
+          <div class="remediation-grid">
+            <div><h4>What breaks</h4><ul id="broken-assets"></ul></div>
+            <div><h4>Fix to ship first</h4><pre id="migration-sql"></pre></div>
+            <div><h4>Then validate</h4><ol id="validation-steps"></ol></div>
+          </div>
+          <a class="text-link" href="https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/generated-fixes" target="_blank" rel="noreferrer">Open migration SQL and configuration patch <span aria-hidden="true">↗</span></a>
+        </section>
       </section>
 
       <section id="artifacts" class="artifacts section-shell reveal">

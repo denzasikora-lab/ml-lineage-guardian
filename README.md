@@ -1,95 +1,151 @@
 # ML Lineage Guardian
 
-> Catch breaking data changes before models feel them.
+> **What will break because of this data change — and what must be fixed first?**
 
-ML Lineage Guardian is an interactive, static reference implementation for explaining the impact of a data-contract change on downstream ML assets. It turns a source schema diff into lineage paths, a structured risk report, remediation guidance, and write-back payloads that can be reviewed by data and ML teams.
+ML Lineage Guardian is an ML change-impact and remediation system. It does **not** answer “can this change be approved?”. It traces a proposed schema change through transformations, feature groups, and served models, then returns:
 
-**Demo target:** [https://denzasikora-lab.github.io/ml-lineage-guardian/](https://denzasikora-lab.github.io/ml-lineage-guardian/) — the GitHub Pages workflow in this repository publishes this URL after the first successful push to `main`. Until that workflow has run, use the local demo below; no live deployment is claimed by this repository.
+1. the exact assets that break;
+2. the failure mode for each asset;
+3. a transparent risk score;
+4. compatibility SQL, consumer configuration changes, validation checks, owner, and rollback.
 
-## What judges can test
+For example, renaming `customer_tenure_days` to `tenure_days` without an alias does not produce a vague “critical” badge. Guardian states that `customer_360` fails, `churn_features` cannot materialize, and served model `churn_v4` can receive a null input. It then generates the compatibility view that stops the breakage.
 
-- Reset the synthetic catalog to a known-safe baseline.
-- Simulate a lineage-critical schema rename.
-- Run a deterministic full scan and inspect the critical finding and blast radius.
-- Open the static [health endpoint](site/health.json) (`/health.json` on the published site).
-- Inspect every generated artifact without executing the demo in [examples/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples).
+**Public demo:** [denzasikora-lab.github.io/ml-lineage-guardian](https://denzasikora-lab.github.io/ml-lineage-guardian/)
 
-## Quick start
+## The simplest demo
 
-Prerequisite: Node.js 20 or newer. The demo deliberately has no runtime or build dependencies.
+1. Open the public demo.
+2. Click **Simulate breaking change**.
+3. Click **Show impact and fix**.
+4. Explain the result:
+   - The old column disappears.
+   - `customer_360`, `churn_features`, and `churn_v4` are affected.
+   - The first fix is a compatibility alias: `tenure_days AS customer_tenure_days`.
+   - Migrate consumers, validate feature values for one release, then remove the alias.
+
+The public page is deterministic and credential-free. The local production API below runs the same scenario through a real API alongside DataHub Core.
+
+## What a risk score means
+
+A risk score is only useful when it leads to an action.
+
+| Score | Meaning | What to do |
+| --- | --- | --- |
+| `0` | No contract change detected | No remediation required. |
+| `20` | Controlled migration; compatibility alias exists | Migrate consumers and schedule alias removal only after validation. |
+| `100` | A lineage-critical field disappears with no compatibility path | Ship the generated alias SQL now; patch consumers; run feature-contract validation before the next model run. |
+
+For C-01, the score is transparent: incompatible contract change (45), served-model exposure (30), three downstream assets (15), and high lineage confidence (10).
+
+## Production run: DataHub Core + API
+
+The repository includes a real FastAPI service that listens on port `8090`, probes the running DataHub Core, exposes DataHub Agent Context Kit status, and returns complete impact reports. It is designed to run beside the existing DataHub Docker stack.
+
+Prerequisites: Docker Desktop, Node.js 20+, and a running DataHub Core at `http://localhost:8080`.
 
 ```bash
 git clone https://github.com/denzasikora-lab/ml-lineage-guardian.git
 cd ml-lineage-guardian
+cp .env.example .env
+docker compose up --build
+```
+
+In a second terminal:
+
+```bash
 npm run dev
 ```
 
-Open `http://localhost:4173`. Choose **Simulate breaking change**, then **Run full scan**. The finding should identify the rename of `orders_raw.customer_tenure_days`, its three-hop lineage path, and the exposed `churn_v4` model.
+Open `http://localhost:4173`. When served locally, the page automatically uses `http://localhost:8090`; the health badge shows API and DataHub Core status. API reference: [http://localhost:8090/docs](http://localhost:8090/docs).
 
-To make the exact Pages artifact locally:
+Direct API example:
+
+```bash
+curl -X POST http://localhost:8090/api/scans \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "source_asset": "warehouse.prod.orders_raw",
+    "previous_column": "customer_tenure_days",
+    "replacement_column": "tenure_days",
+    "change_type": "column_renamed",
+    "compatibility_alias_present": false
+  }'
+```
+
+Detailed steps, expected outputs, and DataHub verification: [docs/PRODUCTION.md](docs/PRODUCTION.md).
+
+## Required DataHub components
+
+All three DataHub components are included and deliberately separated by responsibility:
+
+| Component | Included implementation | How it helps Guardian |
+| --- | --- | --- |
+| **DataHub OSS / Core Platform** | `datahub/Makefile`, Docker-compatible API configuration, live GMS health probe | Metadata and lineage system of record; the API confirms Core reachability. |
+| **DataHub MCP Server** | `datahub/mcp.client.example.json` using `uvx mcp-server-datahub@latest` | Lets an AI agent search catalog metadata, inspect schemas, and traverse lineage. |
+| **DataHub Agent Context Kit** | `datahub-agent-context[langchain]` in API dependencies and read-only status endpoint | Gives an agent read-only tools for assets, lineage, ownership, quality signals, and context. |
+
+Start a fresh local Core instance only when needed:
+
+```bash
+cd datahub
+make install
+make core-up
+```
+
+Configure the MCP template with a locally stored DataHub token; do not commit a real token. The default Agent Context Kit path uses `include_mutations=False`, so a scan cannot silently alter catalog metadata. See [docs/DATAHUB.md](docs/DATAHUB.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Change[Proposed source change] --> Diff[Contract diff]
+  Core[DataHub Core\nmetadata + lineage] --> Context[Agent Context Kit\nread-only context]
+  Diff --> Impact[Impact resolver]
+  Context --> Impact
+  Impact --> Breaks[What breaks\nasset + failure mode]
+  Impact --> Fix[What to fix first\nSQL + config + tests]
+  Breaks --> API[Guardian API]
+  Fix --> API
+  API --> Demo[Local UI / public demo]
+  API --> Writeback[Reviewable DataHub or GitHub payload]
+  MCP[DataHub MCP Server] --> Context
+```
+
+GitHub Pages hosts the static public demo. Docker hosts the API locally beside DataHub Core. A future public backend can deploy the same `backend/` container to a runtime with a public URL; the Pages site can target it through the `?api=https://api.example.com` query parameter.
+
+## Sample outputs
+
+All artifacts are deterministic, synthetic, and free of secrets or PII. They use the same `customer_tenure_days` rename as the demo.
+
+| Directory | Artifact | How it is used |
+| --- | --- | --- |
+| [baseline/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/baseline) | Source contract and model lineage path | Establishes what is safe before a change. |
+| [breaking-change/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/breaking-change) | Schema diff and blast radius | Shows why three downstream assets are exposed. |
+| [reports/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/reports) | Structured C-01 risk report | Gives a machine-readable impact decision record. |
+| [generated-fixes/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/generated-fixes) | Remediation plan, SQL, and patch | Gives the engineer the concrete next change. |
+| [writeback/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/writeback) | DataHub and GitHub payloads | Keeps writes reviewable and dry-run by default. |
+| [screenshots/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/screenshots) | Capture guidance | Keeps the demo visual evidence reproducible. |
+
+See [examples/README.md](examples/README.md) for the full artifact map.
+
+## Verification
 
 ```bash
 npm test
 ```
 
-This copies the static site to `dist/` and asserts that the demo, health payload, Pages workflow, Apache license, and sample risk report are present.
+This builds the static page and validates the public demo, required artifacts, all three DataHub configurations, API/compose setup, concrete remediation content, and backend test coverage. For the Python risk-engine tests inside the production image:
 
-## Architecture
-
-The GitHub Pages demo runs entirely in the browser so judges can test it without credentials or a backend. Its contract mirrors a deployable service architecture:
-
-```mermaid
-flowchart LR
-  S[Source schema snapshot] --> D[Diff engine]
-  C[Catalog + lineage metadata] --> R[Risk resolver]
-  D --> R
-  R --> F[Structured finding]
-  R --> P[Remediation planner]
-  F --> UI[Static interactive demo]
-  P --> A[Examples / write-back payloads]
+```bash
+docker compose run --rm guardian-api python -m unittest discover -s tests -v
 ```
-
-The production-oriented split and API contracts are described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The current public demo has a static `/health.json` health document; a service-backed deployment would expose the same contract at `/api/health` and move scan execution behind an authenticated API.
-
-## DataHub integration
-
-The repository includes all three required DataHub layers under [`datahub/`](datahub/):
-
-- **DataHub OSS / Core Platform** — reproducible local quickstart for the metadata graph, GMS, UI, Elasticsearch, MySQL, and Kafka.
-- **DataHub MCP Server** — a self-hosted MCP client template for metadata search and lineage traversal through `mcp-server-datahub`.
-- **DataHub Agent Context Kit** — a read-only Python starter that builds context-aware lineage tools from `datahub-agent-context[langchain]`.
-
-Follow [docs/DATAHUB.md](docs/DATAHUB.md) to run the local Core platform, configure secrets locally, validate the Agent Context Kit connection, and attach the MCP server to an agent. The default code path is read-only; no DataHub mutation occurs without an explicit change.
-
-## Sample outputs
-
-All examples are deterministic, synthetic, and free of secrets or PII. They model the same `customer_tenure_days` rename used in the interactive demo.
-
-| Directory | What it contains | Generated from |
-| --- | --- | --- |
-| [baseline/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/baseline) | Catalog and contract snapshots; model lineage path | Known-safe synthetic catalog |
-| [breaking-change/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/breaking-change) | Compatibility verdict and impacted assets | Contract comparison against the baseline |
-| [reports/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/reports) | Structured critical-risk report | Diff plus resolved downstream lineage |
-| [generated-fixes/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/generated-fixes) | Remediation plan, migration SQL, configuration patch | Finding C-01 remediation planner |
-| [writeback/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/writeback) | GitHub issue and DataHub write-back payloads | Finding C-01 integration serializer |
-| [screenshots/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/screenshots) | A deterministic local capture of the interactive demo | Static build preview |
-
-See [examples/README.md](examples/README.md) for the artifact map and reproducibility notes.
 
 ## Deployment
 
-GitHub Actions builds `site/` to `dist/` and publishes it with GitHub Pages. The HTML uses relative asset URLs, so it is compatible with the required `/ml-lineage-guardian/` base path.
+GitHub Actions builds `site/` and deploys it to GitHub Pages at [the public demo URL](https://denzasikora-lab.github.io/ml-lineage-guardian/). All public page assets use relative URLs and work under `/ml-lineage-guardian/`.
 
-1. Push this repository’s `main` branch.
-2. In **Settings → Pages**, set **Source** to **GitHub Actions** (one-time repository setting).
-3. Wait for the **Deploy GitHub Pages** workflow to succeed.
-4. Verify [the target URL](https://denzasikora-lab.github.io/ml-lineage-guardian/) loads, `/health.json` returns `status: ok`, and the interactive scan works.
-
-Detailed operational and verification instructions are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). No platform credentials or private deployment URL are committed to this repository.
-
-## Submission checklist
-
-The required artifacts and the items that require GitHub-side verification are recorded in [docs/SUBMISSION-CHECKLIST.md](docs/SUBMISSION-CHECKLIST.md). Before final submission, verify the repository visibility, GitHub’s detected **Apache-2.0** license label, and the deployed Pages URL from a logged-out browser.
+The local API is intentionally not represented as publicly deployed. To deploy it, build `backend/` as a container, set `DATAHUB_GMS_URL`, `DATAHUB_GMS_TOKEN`, and a narrow `CORS_ORIGINS` value through the chosen platform’s secret store, then expose `/health` and `/api/scans` through HTTPS.
 
 ## License
 

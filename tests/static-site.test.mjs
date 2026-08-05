@@ -12,6 +12,10 @@ const required = [
   "datahub/README.md",
   "datahub/mcp.client.example.json",
   "datahub/agent_context/lineage_guardian_agent.py",
+  "backend/app/main.py",
+  "backend/app/risk_engine.py",
+  "backend/tests/test_risk_engine.py",
+  "compose.yaml",
 ];
 
 test("build contains the interactive demo and required submission artifacts", async () => {
@@ -21,7 +25,8 @@ test("build contains the interactive demo and required submission artifacts", as
     readFile(".github/workflows/deploy-pages.yml", "utf8"),
     readFile("README.md", "utf8"),
   ]);
-  assert.match(page, /Run full scan/);
+  assert.match(page, /Show impact and fix/);
+  assert.match(page, /What breaks/);
   assert.match(page, /health\.json/);
   assert.match(workflow, /actions\/deploy-pages@v4/);
   assert.match(readme, /tree\/main\/examples/);

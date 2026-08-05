@@ -3,3 +3,5 @@ dist/
 datahub/.env
 datahub/.venv/
 __pycache__/
+.env
+backend/.pytest_cache/

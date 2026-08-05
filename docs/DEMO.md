@@ -1,14 +1,17 @@
 # Demo guide
 
-The demo uses only synthetic metadata. It neither collects data nor calls an external API.
+The demo is not trying to decide whether a change is acceptable. It gives the team a concrete answer to: **what breaks, why it breaks, and what to fix first.**
 
-1. Open the local site with `npm run dev`, or use the published Pages URL after deployment.
-2. Select **Reset demo**. The console confirms a safe catalog with 42 assets and 3 models.
+1. Open the public site, or start the local site with `npm run dev`.
+2. Optional production mode: start `docker compose up --build` first. The local site will use the API and report DataHub Core health.
 3. Select **Simulate breaking change**. This renames `orders_raw.customer_tenure_days` to `tenure_days` without an alias.
-4. Select **Run full scan**. The console resolves the lineage path:
-   `orders_raw → customer_360 → churn_features → churn_v4`.
-5. Inspect the critical finding and use the artifact links to review the JSON risk report, migration SQL, configuration patch, GitHub payload, and DataHub payload.
+4. Select **Show impact and fix**.
+5. Present the finding in four sentences:
+   - `customer_360` fails because its SQL asks for a missing column.
+   - `churn_features` cannot materialize the tenure feature.
+   - Served model `churn_v4` can receive a missing or null input, so predictions are unreliable.
+   - Ship the supplied compatibility view, migrate consumers, validate values for one release, then remove the alias.
 
-Expected result: a critical C-01-like result showing one changed source, two affected transformations, one served model, and no runtime secrets or PII.
+Expected result: C-01, risk score 100, three affected assets, migration SQL, consumer configuration patch, validation checklist, owner, and rollback instruction. No runtime secret or PII is needed.
 
-Use **Reset demo** at any time to restore the safe scenario.
+Use **Reset demo** to restore the safe baseline. See [PRODUCTION.md](PRODUCTION.md) for API commands and DataHub verification.

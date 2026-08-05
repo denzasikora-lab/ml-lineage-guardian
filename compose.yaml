@@ -1,0 +1,13 @@
+services:
+  guardian-api:
+    build:
+      context: ./backend
+    environment:
+      DATAHUB_GMS_URL: ${DATAHUB_GMS_URL:-http://host.docker.internal:8080}
+      DATAHUB_GMS_TOKEN: ${DATAHUB_GMS_TOKEN:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4173,https://denzasikora-lab.github.io}
+    ports:
+      - "8090:8090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

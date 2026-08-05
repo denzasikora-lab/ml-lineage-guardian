@@ -10,7 +10,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/serve.mjs",
-    "test": "npm run build && node --test tests/*.test.mjs && npm run verify:datahub",
-    "verify:datahub": "node scripts/verify-datahub-config.mjs"
+    "test": "npm run build && node --test tests/*.test.mjs && npm run verify:datahub && npm run verify:production",
+    "verify:datahub": "node scripts/verify-datahub-config.mjs",
+    "verify:production": "node scripts/verify-production-config.mjs"
   }
 }
