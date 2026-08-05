@@ -114,9 +114,12 @@ function renderRemediation(finding) {
 
 async function resetDemo() {
   state = { changed: false, running: false, scanId: null };
-  $("#scenario-name").textContent = "baseline";
+  $("#scenario-name").textContent = "safe baseline";
   $("#run-id").textContent = "READY";
   $("#console-log").replaceChildren();
+  const button = $("#run-scan");
+  button.disabled = true;
+  button.innerHTML = "<span class=\"step-number\">2</span><span><b>Then: show what breaks + the exact fix</b><small>First click button 1 above to create the incident.</small></span>";
   if (apiBase) {
     try { await api("/api/demo/reset", { method: "POST" }); } catch { log("Local API unavailable; continuing with the deterministic demo.", "warn"); }
   }
@@ -130,6 +133,9 @@ async function simulateChange() {
   state.changed = true;
   $("#scenario-name").textContent = "freshness SLA breach";
   $("#run-id").textContent = "DIRTY";
+  const button = $("#run-scan");
+  button.disabled = false;
+  button.innerHTML = "<span class=\"step-number\">2</span><span><b>Now click: show what breaks + the exact fix</b><small>The incident is ready. This shows the blast radius and recovery plan.</small></span>";
   if (apiBase) {
     try { await api("/api/demo/breaking-change", { method: "POST" }); } catch { log("Local API unavailable; using the deterministic scenario.", "warn"); }
   }
@@ -143,7 +149,7 @@ async function runScan() {
   state.running = true;
   const button = $("#run-scan");
   button.disabled = true;
-  button.innerHTML = "<span class=\"scan-icon\">◌</span> Mapping breakage…";
+  button.innerHTML = "<span class=\"scan-icon\">◌</span><span><b>Analyzing the incident…</b><small>Resolving lineage and generating the recovery plan.</small></span>";
   $("#run-id").textContent = "RUNNING";
   log("Resolving lineage graph across transformations, features, and models…", "prompt");
   await new Promise((resolve) => setTimeout(resolve, 450));
@@ -175,7 +181,7 @@ async function runScan() {
   renderFinding(finding);
   state.running = false;
   button.disabled = false;
-  button.innerHTML = "<span class=\"scan-icon\">✦</span> Show impact and fix";
+  button.innerHTML = "<span class=\"step-number\">2</span><span><b>Analyze this incident again</b><small>Review the same impacts and recovery plan.</small></span>";
 }
 
 $("#reset-demo").addEventListener("click", resetDemo);
