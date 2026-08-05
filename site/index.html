@@ -73,15 +73,14 @@
       </section>
 
       <section id="demo" class="demo-section section-shell reveal" aria-labelledby="demo-title">
-        <div class="demo-heading"><div><p class="eyebrow">Interactive impact analysis · 20 seconds</p><h2 id="demo-title">Click the two numbered buttons.</h2><p><strong>First create the incident. Then ask Guardian what breaks and exactly how to recover.</strong> No account, data, or setup is required for this public demo.</p></div><div class="health-chip" id="health-status" role="status"><i></i> Checking demo health…</div></div>
+        <div class="demo-heading"><div><p class="eyebrow">Interactive impact analysis · 20 seconds</p><h2 id="demo-title">Three simple steps.</h2><p><strong>Use the one green button, then read the two result panels below.</strong></p></div><div class="health-chip" id="health-status" role="status"><i></i> Checking demo health…</div></div>
+        <ol class="demo-checklist" aria-label="Three demo steps"><li><b>Step 1</b><span>Click the green button.</span></li><li><b>Step 2</b><span>Read what breaks.</span></li><li><b>Step 3</b><span>Copy the recovery plan.</span></li></ol>
         <div class="demo-layout">
           <aside class="control-panel" aria-label="Demo controls">
-            <div class="panel-label">Do these in order</div>
-            <p class="control-intro">This takes two clicks. The second button unlocks after the first one.</p>
-            <button class="control-button control-warning demo-step" id="break-schema"><span class="step-number">1</span><span><b>First: create a late-data incident</b><small>Make payment authorizations 132 minutes late — beyond the 15-minute SLA.</small></span></button>
-            <button class="button button-primary scan-button demo-step" id="run-scan" disabled><span class="step-number">2</span><span><b>Then: show what breaks + the exact fix</b><small>See impacted assets, backfill SQL, and checks before scoring resumes.</small></span></button>
-            <button class="control-button reset-button" id="reset-demo"><span class="control-icon">↺</span><span><b>Start over</b><small>Restore the safe baseline</small></span></button>
-            <p class="control-note"><strong>Current scenario:</strong> <span id="scenario-name">safe baseline</span><br />All data is synthetic.</p>
+            <div class="panel-label">Step 1</div>
+            <p class="control-intro">Click this one button.</p>
+            <button class="button button-primary scan-button single-demo-button" id="run-scan"><span class="scan-icon">▶</span><span><b>Run the demo</b><small>Creates the incident and shows what breaks with the exact recovery plan.</small></span></button>
+            <p class="control-note"><strong>Demo scenario:</strong> payment events arrive 132 minutes late. The safe limit is 15 minutes.<br />All data is synthetic.</p>
           </aside>
           <section class="scan-console" aria-live="polite" aria-label="Scan results">
             <div class="console-top"><span class="console-dots"><i></i><i></i><i></i></span><span>guardian / scan-runner</span><span class="console-run" id="run-id">READY</span></div>

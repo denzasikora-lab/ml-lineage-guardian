@@ -112,30 +112,11 @@ function renderRemediation(finding) {
   }));
 }
 
-async function resetDemo() {
-  state = { changed: false, running: false, scanId: null };
-  $("#scenario-name").textContent = "safe baseline";
-  $("#run-id").textContent = "READY";
-  $("#console-log").replaceChildren();
-  const button = $("#run-scan");
-  button.disabled = true;
-  button.innerHTML = "<span class=\"step-number\">2</span><span><b>Then: show what breaks + the exact fix</b><small>First click button 1 above to create the incident.</small></span>";
-  if (apiBase) {
-    try { await api("/api/demo/reset", { method: "POST" }); } catch { log("Local API unavailable; continuing with the deterministic demo.", "warn"); }
-  }
-  log("Baseline source watermark restored <span class=\"muted\">42 assets · 3 models</span>");
-  log("Authorization events are within the 15-minute freshness SLO. Choose an incident to inspect.", "prompt");
-  renderFinding(safeFinding);
-}
-
 async function simulateChange() {
   if (state.running) return;
   state.changed = true;
   $("#scenario-name").textContent = "freshness SLA breach";
   $("#run-id").textContent = "DIRTY";
-  const button = $("#run-scan");
-  button.disabled = false;
-  button.innerHTML = "<span class=\"step-number\">2</span><span><b>Now click: show what breaks + the exact fix</b><small>The incident is ready. This shows the blast radius and recovery plan.</small></span>";
   if (apiBase) {
     try { await api("/api/demo/breaking-change", { method: "POST" }); } catch { log("Local API unavailable; using the deterministic scenario.", "warn"); }
   }
@@ -181,12 +162,15 @@ async function runScan() {
   renderFinding(finding);
   state.running = false;
   button.disabled = false;
-  button.innerHTML = "<span class=\"step-number\">2</span><span><b>Analyze this incident again</b><small>Review the same impacts and recovery plan.</small></span>";
+  button.innerHTML = "<span class=\"scan-icon\">▶</span><span><b>Run the demo again</b><small>Show the incident, impacts, and recovery plan again.</small></span>";
 }
 
-$("#reset-demo").addEventListener("click", resetDemo);
-$("#break-schema").addEventListener("click", simulateChange);
-$("#run-scan").addEventListener("click", runScan);
+async function runDemo() {
+  if (!state.changed) await simulateChange();
+  await runScan();
+}
+
+$("#run-scan").addEventListener("click", runDemo);
 
 async function refreshHealth() {
   try {

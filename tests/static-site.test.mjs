@@ -27,10 +27,12 @@ test("build contains the interactive demo and required submission artifacts", as
     readFile("dist/app.js", "utf8"),
     readFile("examples/reports/risk-report.json", "utf8"),
   ]);
-  assert.match(page, /Click the two numbered buttons/);
+  assert.match(page, /Three simple steps/);
   assert.match(page, /What breaks/);
-  assert.match(page, /First: create a late-data incident/);
-  assert.match(page, /Then: show what breaks \+ the exact fix/);
+  assert.match(page, /Step 1/);
+  assert.match(page, /Step 2/);
+  assert.match(page, /Step 3/);
+  assert.match(page, /<b>Run the demo<\/b>/);
   assert.doesNotMatch(page, /Rename a lineage-critical column/);
   assert.doesNotMatch(page, /Migration SQL/);
   assert.match(page, /health\.json/);
