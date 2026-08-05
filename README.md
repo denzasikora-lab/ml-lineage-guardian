@@ -26,6 +26,8 @@ The included demo models a payments source that is 132 minutes late against a 15
 
 The public page is deterministic and credential-free. The local production API below runs the same scenario through a real API alongside DataHub Core.
 
+**Important:** the public GitHub Pages button runs a synthetic browser fixture and does not connect to DataHub. When the site runs locally, it calls Guardian API on port `8090`; that API verifies the DataHub Core health endpoint on port `8080` before returning the deterministic demo report.
+
 ## What a risk score means
 
 A risk score is only useful when it leads to an action.

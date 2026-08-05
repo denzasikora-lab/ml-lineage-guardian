@@ -33,6 +33,7 @@ test("build contains the interactive demo and required submission artifacts", as
   assert.match(page, /Step 2/);
   assert.match(page, /Step 3/);
   assert.match(page, /<b>Run the demo<\/b>/);
+  assert.match(page, /never connects to DataHub/);
   assert.doesNotMatch(page, /Rename a lineage-critical column/);
   assert.doesNotMatch(page, /Migration SQL/);
   assert.match(page, /health\.json/);
