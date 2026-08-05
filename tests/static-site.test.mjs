@@ -31,6 +31,7 @@ test("build contains the interactive demo and required submission artifacts", as
   assert.match(page, /What breaks/);
   assert.match(page, /Simulate quality regression/);
   assert.doesNotMatch(page, /Rename a lineage-critical column/);
+  assert.doesNotMatch(page, /Migration SQL/);
   assert.match(page, /health\.json/);
   assert.match(app, /null_rate_regression/);
   assert.doesNotMatch(app, /previous_column/);
