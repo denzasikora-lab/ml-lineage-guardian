@@ -7,80 +7,69 @@ from .models import ChangeRequest
 
 
 LINEAGE_PATH = [
-    "payments.prod.transaction_events",
-    "analytics.payment_risk_events",
-    "ml.fraud_features",
+    "payments.prod.authorizations",
+    "analytics.payment_velocity_15m",
+    "ml.fraud_velocity_features",
     "ml.fraud_risk_v2",
 ]
+INCIDENT_START = "2026-08-05 10:00:00+00"
+INCIDENT_END = "2026-08-05 12:12:00+00"
 
 
 def _remediation(change: ChangeRequest) -> dict:
     return {
         "priority": "do_now",
         "owner": "team-payments-data",
-        "goal": f"Keep `{change.field_name}` populated for fraud features while the upstream null-rate regression is repaired.",
-        "guardrail_sql": (
-            "CREATE OR REPLACE VIEW analytics.payment_risk_events_guarded AS\n"
+        "goal": "Pause stale online-feature publication, rebuild the missing authorization window, then resume only after the watermark meets its SLO.",
+        "backfill_sql": (
+            "BEGIN;\n"
+            "DELETE FROM analytics.payment_velocity_15m\n"
+            f"WHERE window_start >= TIMESTAMP '{INCIDENT_START}'\n"
+            f"  AND window_start < TIMESTAMP '{INCIDENT_END}';\n\n"
+            "INSERT INTO analytics.payment_velocity_15m (window_start, account_id, authorization_count_15m)\n"
             "SELECT\n"
-            "  transaction_id,\n"
+            "  date_bin(INTERVAL '15 minutes', event_time, TIMESTAMP '2000-01-01 00:00:00+00') AS window_start,\n"
             "  account_id,\n"
-            f"  COALESCE({change.field_name}, 365) AS {change.field_name},\n"
-            f"  CASE WHEN {change.field_name} IS NULL THEN TRUE ELSE FALSE END AS {change.field_name}_imputed\n"
-            f"FROM {change.source_asset};"
+            "  COUNT(*) AS authorization_count_15m\n"
+            f"FROM {change.source_asset}\n"
+            f"WHERE {change.freshness_field} >= TIMESTAMP '{INCIDENT_START}'\n"
+            f"  AND {change.freshness_field} < TIMESTAMP '{INCIDENT_END}'\n"
+            "GROUP BY 1, 2;\n"
+            "COMMIT;"
         ),
         "configuration_patch": {
-            "models/payment_risk_events.sql": {
-                "replace": change.field_name,
-                "with": f"COALESCE({change.field_name}, 365) AS {change.field_name}",
+            "quality/freshness_policy.yaml": {
+                "maximum_lag_minutes": change.maximum_lag_minutes,
+                "on_breach": "pause_online_feature_publish",
             },
-            "features/fraud_features.yaml": {
-                "feature": f"{change.field_name}_imputed",
-                "expression": f"{change.field_name} IS NULL",
+            "features/fraud_velocity.yaml": {
+                "publish_requires": f"source_watermark_lag_minutes <= {change.maximum_lag_minutes}",
             },
         },
-        "validate_before_removal": [
-            f"Confirm `{change.field_name}` stays below the {change.maximum_null_rate:.1%} null-rate SLO for one release window.",
-            "Compare fraud feature distributions for imputed and non-imputed records against the training baseline.",
-            "Run the fraud_risk_v2 feature-contract test and watch the imputation rate before removing the guardrail.",
+        "validate_before_resume": [
+            f"Confirm the `{change.freshness_field}` watermark lag is at or below {change.maximum_lag_minutes} minutes for two consecutive checks.",
+            "Recompute the missing 15-minute windows and compare authorization counts with the source event count.",
+            "Run the fraud_risk_v2 online/offline velocity-feature parity test before re-enabling online publication.",
         ],
-        "rollback": "Route serving back to the last valid feature partition and keep the guarded view active until the source is healthy.",
+        "rollback": "Keep online feature publication paused and retain the last healthy feature snapshot while the source feed is repaired.",
     }
 
 
 def _critical_finding(change: ChangeRequest) -> dict:
     return {
-        "finding_id": "Q-01",
+        "finding_id": "F-01",
         "severity": "critical",
         "risk_score": 100,
         "risk_explanation": [
-            {
-                "signal": "Null-rate SLO breached",
-                "points": 45,
-                "reason": f"`{change.field_name}` is {change.observed_null_rate:.1%} null; the SLO is {change.maximum_null_rate:.1%}.",
-            },
-            {"signal": "Served model exposure", "points": 30, "reason": "fraud_risk_v2 is a serving model."},
-            {"signal": "Three downstream assets", "points": 15, "reason": "The regression travels across transformation, feature group, and model."},
+            {"signal": "Freshness SLO breached", "points": 45, "reason": f"The source is {change.observed_lag_minutes} minutes late; the SLO is {change.maximum_lag_minutes} minutes."},
+            {"signal": "Served model exposure", "points": 30, "reason": "fraud_risk_v2 scores live payment activity."},
+            {"signal": "Three downstream assets", "points": 15, "reason": "The stale window travels across an aggregation, feature group, and model."},
             {"signal": "High lineage confidence", "points": 10, "reason": "The complete dependency path is resolved in DataHub lineage."},
         ],
         "what_breaks": [
-            {
-                "asset": "analytics.payment_risk_events",
-                "kind": "transformation",
-                "failure": f"Derived account-age segments become null when `{change.field_name}` is missing, corrupting the risk-event contract.",
-                "hop": 1,
-            },
-            {
-                "asset": "ml.fraud_features",
-                "kind": "feature_group",
-                "failure": f"Feature `{change.field_name}` loses its non-null guarantee; the materialization job can emit incomplete vectors.",
-                "hop": 2,
-            },
-            {
-                "asset": "ml.fraud_risk_v2",
-                "kind": "served_model",
-                "failure": "The model receives a feature distribution it was not trained for, making fraud scores unreliable.",
-                "hop": 3,
-            },
+            {"asset": "analytics.payment_velocity_15m", "kind": "transformation", "failure": "Recent authorizations are absent from 15-minute velocity windows, so the aggregate is stale.", "hop": 1},
+            {"asset": "ml.fraud_velocity_features", "kind": "feature_group", "failure": "Velocity features undercount current payment activity and no longer represent the live event stream.", "hop": 2},
+            {"asset": "ml.fraud_risk_v2", "kind": "served_model", "failure": "The model can miss rapid authorization bursts because it scores with stale velocity features.", "hop": 3},
         ],
         "lineage_path": LINEAGE_PATH,
         "remediation": _remediation(change),
@@ -93,34 +82,17 @@ def evaluate_change(change: ChangeRequest) -> dict:
         "scan_id": f"scan-{uuid4().hex[:12]}",
         "scanned_at": datetime.now(UTC).isoformat(),
         "change": change.model_dump(),
-        "question_answered": "What will break because of this data-quality regression, and what must be fixed first?",
+        "question_answered": "What will break because this source is late, and what must be fixed before live scoring resumes?",
     }
-
-    if change.observed_null_rate <= change.maximum_null_rate:
+    if change.observed_lag_minutes <= change.maximum_lag_minutes:
+        report["finding"] = {"finding_id": "S-00", "severity": "safe", "risk_score": 0, "risk_explanation": [], "what_breaks": [], "lineage_path": [], "remediation": {"priority": "none", "goal": "The source watermark remains within its freshness SLO."}}
+    elif change.publish_guardrail_active:
         report["finding"] = {
-            "finding_id": "S-00",
-            "severity": "safe",
-            "risk_score": 0,
-            "risk_explanation": [],
-            "what_breaks": [],
-            "lineage_path": [],
-            "remediation": {"priority": "none", "goal": "The source null rate remains within its contract."},
-        }
-    elif change.guardrail_present:
-        report["finding"] = {
-            "finding_id": "M-02",
-            "severity": "medium",
-            "risk_score": 20,
-            "risk_explanation": [{"signal": "Guardrail active", "points": 20, "reason": "An imputation flag and guarded view contain immediate ML impact."}],
-            "what_breaks": [],
-            "lineage_path": LINEAGE_PATH,
-            "remediation": {
-                "priority": "scheduled",
-                "goal": f"Repair the upstream `{change.field_name}` null-rate regression before removing the guardrail.",
-                "validate_before_removal": _remediation(change)["validate_before_removal"],
-            },
+            "finding_id": "M-03", "severity": "medium", "risk_score": 20,
+            "risk_explanation": [{"signal": "Publish guardrail active", "points": 20, "reason": "Stale features are held back while the missing window is repaired."}],
+            "what_breaks": [], "lineage_path": LINEAGE_PATH,
+            "remediation": {"priority": "scheduled", "goal": "Backfill the missing event window and repair the source watermark before re-enabling online publication.", "validate_before_resume": _remediation(change)["validate_before_resume"]},
         }
     else:
         report["finding"] = _critical_finding(change)
-
     return report

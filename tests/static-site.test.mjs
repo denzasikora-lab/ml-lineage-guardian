@@ -29,13 +29,13 @@ test("build contains the interactive demo and required submission artifacts", as
   ]);
   assert.match(page, /Show impact and fix/);
   assert.match(page, /What breaks/);
-  assert.match(page, /Simulate quality regression/);
+  assert.match(page, /Simulate late source feed/);
   assert.doesNotMatch(page, /Rename a lineage-critical column/);
   assert.doesNotMatch(page, /Migration SQL/);
   assert.match(page, /health\.json/);
-  assert.match(app, /null_rate_regression/);
+  assert.match(app, /freshness_slo_breach/);
   assert.doesNotMatch(app, /previous_column/);
   assert.match(workflow, /actions\/deploy-pages@v4/);
   assert.match(readme, /tree\/main\/examples/);
-  assert.equal(JSON.parse(sampleReport).summary.finding_id, "Q-01");
+  assert.equal(JSON.parse(sampleReport).summary.finding_id, "F-01");
 });

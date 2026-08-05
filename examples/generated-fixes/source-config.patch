@@ -1,21 +1,12 @@
-diff --git a/models/payment_risk_events.sql b/models/payment_risk_events.sql
-index demo000..demo001 100644
---- a/models/payment_risk_events.sql
-+++ b/models/payment_risk_events.sql
-@@ -7,7 +7,8 @@ select
-   transaction_id,
-   account_id,
--  account_age_days
-+  COALESCE(account_age_days, 365) AS account_age_days,
-+  account_age_days IS NULL AS account_age_days_imputed
- from {{ source('payments', 'transaction_events') }}
-diff --git a/features/fraud_features.yaml b/features/fraud_features.yaml
-index demo002..demo003 100644
---- a/features/fraud_features.yaml
-+++ b/features/fraud_features.yaml
-@@ -14,4 +14,7 @@ features:
-   - name: account_age_days
-     expression: account_age_days
-+  - name: account_age_days_imputed
-+    expression: account_age_days_imputed
-+    description: true when the approved fallback protects an incomplete source event
+diff --git a/quality/freshness_policy.yaml b/quality/freshness_policy.yaml
+--- a/quality/freshness_policy.yaml
++++ b/quality/freshness_policy.yaml
+@@
+- maximum_lag_minutes: 60
++ maximum_lag_minutes: 15
++ on_breach: pause_online_feature_publish
+diff --git a/features/fraud_velocity.yaml b/features/fraud_velocity.yaml
+--- a/features/fraud_velocity.yaml
++++ b/features/fraud_velocity.yaml
+@@
++ publish_requires: source_watermark_lag_minutes <= 15

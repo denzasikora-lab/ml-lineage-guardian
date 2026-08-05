@@ -6,15 +6,14 @@ from pydantic import BaseModel, Field
 
 
 class ChangeRequest(BaseModel):
-    """A source data-quality regression to inspect for downstream ML impact."""
+    """A source freshness breach to inspect for downstream ML impact."""
 
-    source_asset: str = "payments.prod.transaction_events"
-    field_name: str = "account_age_days"
-    change_type: Literal["null_rate_regression"] = "null_rate_regression"
-    baseline_null_rate: float = Field(default=0.0, ge=0, le=1)
-    observed_null_rate: float = Field(default=0.18, ge=0, le=1)
-    maximum_null_rate: float = Field(default=0.001, ge=0, le=1)
-    guardrail_present: bool = False
+    source_asset: str = "payments.prod.authorizations"
+    freshness_field: str = "event_time"
+    change_type: Literal["freshness_slo_breach"] = "freshness_slo_breach"
+    observed_lag_minutes: int = Field(default=132, ge=0)
+    maximum_lag_minutes: int = Field(default=15, ge=1)
+    publish_guardrail_active: bool = False
 
 
 class WritebackRequest(BaseModel):

@@ -9,7 +9,7 @@ The public demo is a static GitHub Pages application. `site/app.js` owns a small
 | `site/index.html` | Accessible landing page and interactive controls | `GET /` |
 | `site/app.js` | Demo reset, breaking-change simulation, scan rendering | Browser-only actions |
 | `site/health.json` | Deployable static health document | `GET /health.json` |
-| `examples/` | Reviewable outputs for finding Q-01 | Versioned repository files |
+| `examples/` | Reviewable outputs for finding F-01 | Versioned repository files |
 | `.github/workflows/deploy-pages.yml` | Static build and GitHub Pages deploy | Push to `main` |
 
 ## Production-ready service shape
@@ -37,7 +37,7 @@ Recommended API surface:
 | --- | --- |
 | `GET /health` | Liveness plus current DataHub Core reachability |
 | `POST /api/demo/reset` | Restore the fixture baseline |
-| `POST /api/demo/breaking-change` | Apply deterministic source quality regression |
+| `POST /api/demo/breaking-change` | Apply deterministic source freshness breach |
 | `POST /api/scans` | Start a full scan and return a scan identifier |
 | `GET /api/scans/{id}` | Return status, findings, lineage paths, and remediation links |
 | `POST /api/writeback` | Serialize a dry-run GitHub or DataHub write-back payload |
@@ -46,8 +46,8 @@ The static demo makes no claim that these API endpoints currently exist. It prov
 
 ## Risk semantics
 
-Finding severity combines source quality-contract breach, lineage-hop count, served-model exposure, and confidence in catalog resolution. Finding `Q-01` is critical because a non-null fraud feature becomes 18% null against a 0.1% SLO, the regression reaches a feature group, and the path ends in a served fraud model.
+Finding severity combines source freshness breach, lineage-hop count, served-model exposure, and confidence in catalog resolution. Finding `F-01` is critical because payment authorizations are 132 minutes late against a 15-minute SLO, the stale window reaches a feature group, and the path ends in a served fraud model.
 
 The sample report uses the following deterministic score:
 
-`risk_score = null_rate_slo_breach (45) + served_model (30) + downstream_assets (15) + high_confidence (10) = 100`
+`risk_score = freshness_slo_breach (45) + served_model (30) + downstream_assets (15) + high_confidence (10) = 100`

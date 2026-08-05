@@ -1,18 +1,1 @@
-{
-  "entityType": "dataset",
-  "entityUrn": "urn:li:dataset:(urn:li:dataPlatform:demo,transaction_events,PROD)",
-  "aspectName": "lineageGuardianFinding",
-  "aspect": {
-    "findingId": "Q-01",
-    "severity": "CRITICAL",
-    "status": "OPEN",
-    "summary": "account_age_days is 18% null against a 0.1% SLO; fraud_risk_v2 is downstream.",
-    "affectedUrns": [
-      "urn:li:dataset:(urn:li:dataPlatform:demo,payment_risk_events,PROD)",
-      "urn:li:dataset:(urn:li:dataPlatform:demo,fraud_features,PROD)",
-      "urn:li:mlModel:fraud_risk_v2"
-    ],
-    "reportReference": "risk-report-q-01-2026-08-05",
-    "dryRun": true
-  }
-}
+{"entityType":"dataset","entityUrn":"urn:li:dataset:(urn:li:dataPlatform:demo,authorizations,PROD)","aspectName":"lineageGuardianFinding","aspect":{"findingId":"F-01","severity":"CRITICAL","status":"OPEN","summary":"authorization events are 132 minutes late against a 15-minute SLO; fraud_risk_v2 is downstream.","affectedUrns":["urn:li:dataset:(urn:li:dataPlatform:demo,payment_velocity_15m,PROD)","urn:li:dataset:(urn:li:dataPlatform:demo,fraud_velocity_features,PROD)","urn:li:mlModel:fraud_risk_v2"],"reportReference":"risk-report-f-01-2026-08-05","dryRun":true}}

@@ -50,9 +50,9 @@ def reset_demo() -> dict:
 @app.post("/api/demo/breaking-change")
 def simulate_breaking_change() -> dict:
     return {
-        "scenario": "null-rate-regression",
+        "scenario": "freshness-slo-breach",
         "change": ChangeRequest().model_dump(),
-        "message": "A source data-quality regression was injected: account_age_days is now 18% null. Run a scan to see exactly what breaks.",
+        "message": "A source freshness breach was injected: payment authorizations are 132 minutes late. Run a scan to see exactly what breaks.",
     }
 
 

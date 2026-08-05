@@ -1,8 +1,8 @@
-# Production runbook: from quality regression to concrete fix
+# Production runbook: from late source feed to concrete recovery
 
 ML Lineage Guardian answers one operational question:
 
-> **What will break because of this data-quality regression, and what must be fixed first?**
+> **What will break because this source is late, and what must be fixed before live scoring resumes?**
 
 The project has two runnable surfaces:
 
@@ -47,13 +47,13 @@ Expected: `status: ok`, plus a DataHub Core reachability report.
 
 Open the local site with `npm run dev`, then use `http://localhost:4173`.
 
-1. Click **Simulate quality regression**.
+1. Click **Simulate late source feed**.
 2. Click **Show impact and fix**.
 3. Read the result in this order:
-   - **What breaks:** `payment_risk_events`, `fraud_features`, and served model `fraud_risk_v2`.
-   - **Why:** `account_age_days` is 18% null, exceeding its 0.1% data-quality SLO.
-   - **Fix to ship first:** deploy the guarded view that uses the approved fallback and records `account_age_days_imputed`.
-   - **Then validate:** verify the source null rate for one release, compare feature distributions, run the model feature-contract test, then remove the guardrail.
+   - **What breaks:** `payment_velocity_15m`, `fraud_velocity_features`, and served model `fraud_risk_v2`.
+   - **Why:** authorization events are 132 minutes late, exceeding the 15-minute freshness SLO.
+   - **Fix to ship first:** pause stale online-feature publication and run the generated backfill for the missing window.
+   - **Then validate:** verify the source watermark twice, compare rebuilt event counts, run the model velocity-feature parity test, then resume publication.
 
 When the site is served from `localhost`, it automatically calls `http://localhost:8090`. On GitHub Pages it uses the same deterministic flow without requiring your local API.
 
@@ -63,19 +63,18 @@ When the site is served from `localhost`, it automatically calls `http://localho
 curl -X POST http://localhost:8090/api/scans \
   -H 'Content-Type: application/json' \
   -d '{
-    "source_asset": "payments.prod.transaction_events",
-    "field_name": "account_age_days",
-    "change_type": "null_rate_regression",
-    "baseline_null_rate": 0.0,
-    "observed_null_rate": 0.18,
-    "maximum_null_rate": 0.001,
-    "guardrail_present": false
+    "source_asset": "payments.prod.authorizations",
+    "freshness_field": "event_time",
+    "change_type": "freshness_slo_breach",
+    "observed_lag_minutes": 132,
+    "maximum_lag_minutes": 15,
+    "publish_guardrail_active": false
   }'
 ```
 
-The response contains `risk_score: 100`, all three affected assets, guardrail SQL, configuration edits, validation steps, owner, and rollback. This is actionable: the engineer knows what to deploy before the next scoring run.
+The response contains `risk_score: 100`, all three affected assets, targeted backfill SQL, publication configuration edits, validation steps, owner, and rollback. This is actionable: the engineer knows what to run before live scoring resumes.
 
-To demonstrate controlled recovery, send the same request with `"guardrail_present": true`. Risk becomes `20`, no asset is listed as immediately broken, and the response tells the team how to safely remove the guardrail after recovery.
+To demonstrate controlled recovery, send the same request with `"publish_guardrail_active": true`. Risk becomes `20`, no asset is listed as immediately broken, and the response tells the team how to safely resume publication after recovery.
 
 ## 5. Verify required DataHub components
 

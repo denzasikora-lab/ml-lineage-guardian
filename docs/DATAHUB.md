@@ -1,6 +1,6 @@
 # DataHub OSS, MCP, and Agent Context Kit
 
-ML Lineage Guardian treats DataHub as the metadata and lineage system of record. The production API at port 8090 checks the live DataHub Core health endpoint and exposes Agent Context Kit status; it transforms a source quality regression into exact breakage and a concrete remediation.
+ML Lineage Guardian treats DataHub as the metadata and lineage system of record. The production API at port 8090 checks the live DataHub Core health endpoint and exposes Agent Context Kit status; it transforms a source freshness breach into exact breakage and a concrete remediation.
 
 ## Included components
 

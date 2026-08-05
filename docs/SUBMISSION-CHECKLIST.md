@@ -20,7 +20,7 @@
 - [x] `examples/baseline/` contains source contracts and lineage paths.
 - [x] `examples/breaking-change/` contains schema diff and impact graph.
 - [x] `examples/reports/` contains a structured risk report.
-- [x] `examples/generated-fixes/` contains remediation plan, guardrail SQL, and configuration patch.
+- [x] `examples/generated-fixes/` contains remediation plan, backfill SQL, and configuration patch.
 - [x] `examples/writeback/` contains GitHub and DataHub payloads.
 - [ ] Add a supplied, reviewed screenshot to `examples/screenshots/` before final submission (visual asset generation is intentionally deferred).
 - [x] README links directly to `https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples` and explains sample outputs.
