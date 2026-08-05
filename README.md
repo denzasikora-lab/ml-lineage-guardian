@@ -16,9 +16,8 @@ The included demo models a payments source that is 132 minutes late against a 15
 ## The simplest demo
 
 1. Open the public demo.
-2. Click **Simulate late source feed**.
-3. Click **Show impact and fix**.
-4. Explain the result:
+2. Click the single **Run the demo** button.
+3. Read the result:
    - Payment authorizations are 132 minutes late; the source SLO allows 15 minutes.
    - `payment_velocity_15m`, `fraud_velocity_features`, and `fraud_risk_v2` are exposed through lineage.
    - Pause stale online-feature publication and run the generated targeted backfill for the missing window.
@@ -26,7 +25,11 @@ The included demo models a payments source that is 132 minutes late against a 15
 
 The public page is deterministic and credential-free. The local production API below runs the same scenario through a real API alongside DataHub Core.
 
-**Important:** the public GitHub Pages button runs a synthetic browser fixture and does not connect to DataHub. When the site runs locally, it calls Guardian API on port `8090`; that API verifies the DataHub Core health endpoint on port `8080` before returning the deterministic demo report.
+## Interface
+
+The interactive demo uses [Konsta UI](https://konstaui.com/) v5 with its React iOS theme, plus a custom liquid-glass treatment for translucent cards, blur, and iPhone-style depth. Konsta UI provides the actual `App`, `Page`, `Block`, `Button`, and `Glass` components; it is not just a visual reference.
+
+**What the button does:** it creates a deterministic late-data incident, traces its three downstream assets, and displays the recovery SQL. On GitHub Pages it runs entirely in the browser and does not connect to DataHub. When the site runs locally, it calls Guardian API on port `8090`; that API only verifies the DataHub Core health endpoint on port `8080` before returning the deterministic demo report—it does not yet read or write the DataHub catalog.
 
 ## What a risk score means
 
@@ -59,7 +62,7 @@ In a second terminal:
 npm run dev
 ```
 
-Open `http://localhost:4173`. When served locally, the page automatically uses `http://localhost:8090`; the health badge shows API and DataHub Core status. API reference: [http://localhost:8090/docs](http://localhost:8090/docs).
+Open `http://localhost:5173/ml-lineage-guardian/`. When served locally, the page automatically uses `http://localhost:8090`; the health badge shows API and DataHub Core status. API reference: [http://localhost:8090/docs](http://localhost:8090/docs).
 
 Direct API example:
 

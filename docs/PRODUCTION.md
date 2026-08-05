@@ -45,11 +45,10 @@ Expected: `status: ok`, plus a DataHub Core reachability report.
 
 ## 3. Run the simplest convincing demo
 
-Open the local site with `npm run dev`, then use `http://localhost:4173`.
+Open the local site with `npm run dev`, then use `http://localhost:5173/ml-lineage-guardian/`.
 
-1. Click **Simulate late source feed**.
-2. Click **Show impact and fix**.
-3. Read the result in this order:
+1. Click the single **Run the demo** button. It creates the deterministic late-source-feed incident and requests the scan from the local API.
+2. Read the result in this order:
    - **What breaks:** `payment_velocity_15m`, `fraud_velocity_features`, and served model `fraud_risk_v2`.
    - **Why:** authorization events are 132 minutes late, exceeding the 15-minute freshness SLO.
    - **Fix to ship first:** pause stale online-feature publication and run the generated backfill for the missing window.

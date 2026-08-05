@@ -16,7 +16,7 @@ app = FastAPI(
     description="Answers what will break because of a data-contract change and how to fix it.",
 )
 
-origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:4173").split(",") if origin.strip()]
+origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if origin.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,

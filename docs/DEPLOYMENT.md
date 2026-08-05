@@ -18,7 +18,7 @@ From an incognito or logged-out browser:
 
 1. Load the public root page and confirm assets load below `/ml-lineage-guardian/`.
 2. Open `/ml-lineage-guardian/health.json` and check that `status` is `ok`.
-3. Run the three-step demo in [DEMO.md](DEMO.md).
+3. Click the single **Run the demo** button described in [DEMO.md](DEMO.md).
 4. Open the repository’s `examples/` URL and verify JSON, SQL, patch, and write-back artifacts render without authentication.
 
 ## Production service handoff
