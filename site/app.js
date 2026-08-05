@@ -1,28 +1,30 @@
 const change = {
-  source_asset: "warehouse.prod.orders_raw",
-  previous_column: "customer_tenure_days",
-  replacement_column: "tenure_days",
-  change_type: "column_renamed",
-  compatibility_alias_present: false,
+  source_asset: "payments.prod.transaction_events",
+  field_name: "account_age_days",
+  change_type: "null_rate_regression",
+  baseline_null_rate: 0,
+  observed_null_rate: 0.18,
+  maximum_null_rate: 0.001,
+  guardrail_present: false,
 };
 
 const criticalFinding = {
-  finding_id: "C-01",
+  finding_id: "Q-01",
   severity: "critical",
   risk_score: 100,
   what_breaks: [
-    { asset: "analytics.customer_360", failure: "SQL references missing customer_tenure_days and the transformation fails." },
-    { asset: "ml.churn_features", failure: "The tenure feature cannot be materialized; the feature is null or the job fails." },
-    { asset: "ml.churn_v4", failure: "The served model receives a missing or null tenure feature, making predictions unreliable." },
+    { asset: "analytics.payment_risk_events", failure: "Derived account-age segments become null, corrupting the risk-event contract." },
+    { asset: "ml.fraud_features", failure: "The account-age feature loses its non-null guarantee and can materialize incomplete vectors." },
+    { asset: "ml.fraud_risk_v2", failure: "The served model receives a feature distribution it was not trained for, making fraud scores unreliable." },
   ],
   remediation: {
     priority: "do_now",
-    goal: "Keep customer_tenure_days available until every ML consumer uses tenure_days.",
-    migration_sql: "CREATE OR REPLACE VIEW analytics.orders_raw_compat AS\nSELECT\n  order_id,\n  customer_id,\n  tenure_days,\n  tenure_days AS customer_tenure_days\nFROM warehouse.prod.orders_raw;",
+    goal: "Keep account_age_days populated for fraud features while the upstream null-rate regression is repaired.",
+    guardrail_sql: "CREATE OR REPLACE VIEW analytics.payment_risk_events_guarded AS\nSELECT\n  transaction_id,\n  account_id,\n  COALESCE(account_age_days, 365) AS account_age_days,\n  CASE WHEN account_age_days IS NULL THEN TRUE ELSE FALSE END AS account_age_days_imputed\nFROM payments.prod.transaction_events;",
     validate_before_removal: [
-      "Run the lineage scan again and confirm C-01 is absent.",
-      "Compare churn_features tenure values against the baseline for one release window.",
-      "Run the churn_v4 feature-contract test before deleting the compatibility alias.",
+      "Confirm account_age_days stays below the 0.1% null-rate SLO for one release window.",
+      "Compare fraud feature distributions for imputed and non-imputed records against the training baseline.",
+      "Run the fraud_risk_v2 feature-contract test and watch the imputation rate before removing the guardrail.",
     ],
   },
 };
@@ -32,7 +34,7 @@ const safeFinding = {
   severity: "safe",
   risk_score: 0,
   what_breaks: [],
-  remediation: { priority: "none", goal: "No column contract changed." },
+  remediation: { priority: "none", goal: "The source null rate remains within its contract." },
 };
 
 const params = new URLSearchParams(window.location.search);
@@ -59,15 +61,15 @@ async function api(path, options = {}) {
 }
 
 function findingTitle(finding) {
-  if (finding.severity === "critical") return "Critical: churn_v4 may receive null tenure values";
-  if (finding.severity === "medium") return "Controlled migration: alias protects current consumers";
-  return "No breaking lineage changes";
+  if (finding.severity === "critical") return "Critical: fraud_risk_v2 may score with missing account-age values";
+  if (finding.severity === "medium") return "Controlled recovery: the feature guardrail is active";
+  return "No data-quality SLA breach";
 }
 
 function findingCopy(finding) {
-  if (finding.severity === "critical") return "The source rename removes a feature that reaches the served churn model through three lineage hops.";
-  if (finding.severity === "medium") return "No immediate consumer breakage. Migrate consumers before the compatibility alias is removed.";
-  return "All tracked schema contracts match the recorded baseline.";
+  if (finding.severity === "critical") return "The source null-rate regression reaches the served fraud model through three lineage hops.";
+  if (finding.severity === "medium") return "No immediate consumer breakage. Repair the source before removing the feature guardrail.";
+  return "The observed source null rate remains within its recorded contract.";
 }
 
 function renderFinding(finding) {
@@ -92,9 +94,9 @@ function renderRemediation(finding) {
   panel.hidden = !breaks.length;
   if (!breaks.length) return;
 
-  $("#remediation-title").textContent = "Add a compatibility alias before running the pipeline.";
+  $("#remediation-title").textContent = "Ship a guarded feature view before the next scoring run.";
   $("#remediation-goal").textContent = remediation.goal;
-  $("#migration-sql").textContent = remediation.migration_sql;
+  $("#guardrail-sql").textContent = remediation.guardrail_sql;
   const brokenAssets = $("#broken-assets");
   const validationSteps = $("#validation-steps");
   brokenAssets.replaceChildren(...breaks.map((item) => {
@@ -119,22 +121,22 @@ async function resetDemo() {
   if (apiBase) {
     try { await api("/api/demo/reset", { method: "POST" }); } catch { log("Local API unavailable; continuing with the deterministic demo.", "warn"); }
   }
-  log("Baseline catalog restored <span class=\"muted\">42 assets · 3 models</span>");
-  log("Schema contract is compatible. Choose a change to inspect.", "prompt");
+  log("Baseline quality contract restored <span class=\"muted\">42 assets · 3 models</span>");
+  log("account_age_days null rate is within the 0.1% SLO. Choose a regression to inspect.", "prompt");
   renderFinding(safeFinding);
 }
 
 async function simulateChange() {
   if (state.running) return;
   state.changed = true;
-  $("#scenario-name").textContent = "breaking change";
+  $("#scenario-name").textContent = "null-rate regression";
   $("#run-id").textContent = "DIRTY";
   if (apiBase) {
     try { await api("/api/demo/breaking-change", { method: "POST" }); } catch { log("Local API unavailable; using the deterministic scenario.", "warn"); }
   }
-  log("Injected migration: <code>customer_tenure_days → tenure_days</code>", "warn");
-  log("No compatibility alias found. Inspect impact and remediation next.", "warn");
-  renderFinding({ severity: "medium", remediation: { goal: "A potentially breaking rename is ready for impact analysis." }, what_breaks: [] });
+  log("Injected quality regression: <code>account_age_days</code> is now 18% null (SLO: 0.1%).", "warn");
+  log("No feature guardrail is active. Inspect impact and remediation next.", "warn");
+  renderFinding({ severity: "medium", remediation: { goal: "A production null-rate breach is ready for impact analysis." }, what_breaks: [] });
 }
 
 async function runScan() {
@@ -146,7 +148,7 @@ async function runScan() {
   $("#run-id").textContent = "RUNNING";
   log("Resolving lineage graph across transformations, features, and models…", "prompt");
   await new Promise((resolve) => setTimeout(resolve, 450));
-  log("Comparing the source contract against the baseline snapshot…", "prompt");
+  log("Comparing observed null rate against the source quality contract…", "prompt");
   await new Promise((resolve) => setTimeout(resolve, 520));
 
   let finding = safeFinding;
@@ -164,11 +166,11 @@ async function runScan() {
     } else {
       finding = criticalFinding;
     }
-    log("Breakage confirmed: customer_360 → churn_features → churn_v4", "warn");
-    log("Remediation generated: compatibility alias, consumer patch, validation, rollback.", "warn");
-    $("#run-id").textContent = "FINDING: C-01";
+    log("Breakage confirmed: payment_risk_events → fraud_features → fraud_risk_v2", "warn");
+    log("Remediation generated: guarded view, missingness flag, validation, rollback.", "warn");
+    $("#run-id").textContent = "FINDING: Q-01";
   } else {
-    log("No incompatible changes found. Lineage contracts verified.");
+    log("No data-quality breach found. Lineage contracts verified.");
     $("#run-id").textContent = "COMPLETE";
   }
   renderFinding(finding);

@@ -1,40 +1,41 @@
 {
-  "snapshot_id": "catalog-baseline-2026-08-02",
-  "generated_at": "2026-08-02T12:00:00Z",
+  "snapshot_id": "catalog-quality-baseline-2026-08-05",
+  "generated_at": "2026-08-05T12:00:00Z",
   "classification": "synthetic-demo-data",
   "assets": [
     {
-      "urn": "urn:mlg:dataset:warehouse.prod.orders_raw",
+      "urn": "urn:mlg:dataset:payments.prod.transaction_events",
       "kind": "source_table",
-      "owner": "team-commerce-data",
+      "owner": "team-payments-data",
       "schema_contract": {
         "version": "2026.08.0",
         "columns": [
-          { "name": "order_id", "type": "string", "nullable": false },
-          { "name": "customer_id", "type": "string", "nullable": false },
-          { "name": "customer_tenure_days", "type": "integer", "nullable": false }
+          { "name": "transaction_id", "type": "string", "nullable": false },
+          { "name": "account_id", "type": "string", "nullable": false },
+          { "name": "account_age_days", "type": "integer", "nullable": false }
         ]
-      }
+      },
+      "quality_contract": { "field": "account_age_days", "maximum_null_rate": 0.001 }
     },
     {
-      "urn": "urn:mlg:dataset:analytics.customer_360",
+      "urn": "urn:mlg:dataset:analytics.payment_risk_events",
       "kind": "transformation",
-      "owner": "team-customer-data",
-      "depends_on": ["urn:mlg:dataset:warehouse.prod.orders_raw"],
-      "uses_columns": ["customer_id", "customer_tenure_days"]
+      "owner": "team-payments-data",
+      "depends_on": ["urn:mlg:dataset:payments.prod.transaction_events"],
+      "uses_columns": ["account_id", "account_age_days"]
     },
     {
-      "urn": "urn:mlg:feature-group:ml.churn_features",
+      "urn": "urn:mlg:feature-group:ml.fraud_features",
       "kind": "feature_group",
-      "owner": "team-retention-ml",
-      "depends_on": ["urn:mlg:dataset:analytics.customer_360"],
-      "uses_columns": ["customer_tenure_days"]
+      "owner": "team-fraud-ml",
+      "depends_on": ["urn:mlg:dataset:analytics.payment_risk_events"],
+      "uses_columns": ["account_age_days"]
     },
     {
-      "urn": "urn:mlg:model:ml.churn_v4",
+      "urn": "urn:mlg:model:ml.fraud_risk_v2",
       "kind": "served_model",
-      "owner": "team-retention-ml",
-      "depends_on": ["urn:mlg:feature-group:ml.churn_features"],
+      "owner": "team-fraud-ml",
+      "depends_on": ["urn:mlg:feature-group:ml.fraud_features"],
       "status": "serving"
     }
   ]

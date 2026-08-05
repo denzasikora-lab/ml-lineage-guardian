@@ -20,14 +20,21 @@ const required = [
 
 test("build contains the interactive demo and required submission artifacts", async () => {
   await Promise.all(required.map((file) => access(file)));
-  const [page, workflow, readme] = await Promise.all([
+  const [page, workflow, readme, app, sampleReport] = await Promise.all([
     readFile("dist/index.html", "utf8"),
     readFile(".github/workflows/deploy-pages.yml", "utf8"),
     readFile("README.md", "utf8"),
+    readFile("dist/app.js", "utf8"),
+    readFile("examples/reports/risk-report.json", "utf8"),
   ]);
   assert.match(page, /Show impact and fix/);
   assert.match(page, /What breaks/);
+  assert.match(page, /Simulate quality regression/);
+  assert.doesNotMatch(page, /Rename a lineage-critical column/);
   assert.match(page, /health\.json/);
+  assert.match(app, /null_rate_regression/);
+  assert.doesNotMatch(app, /previous_column/);
   assert.match(workflow, /actions\/deploy-pages@v4/);
   assert.match(readme, /tree\/main\/examples/);
+  assert.equal(JSON.parse(sampleReport).summary.finding_id, "Q-01");
 });

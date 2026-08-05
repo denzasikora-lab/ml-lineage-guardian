@@ -1,8 +1,8 @@
-# Production runbook: from change to concrete fix
+# Production runbook: from quality regression to concrete fix
 
-ML Lineage Guardian is not an approval gate. It answers one operational question:
+ML Lineage Guardian answers one operational question:
 
-> **What will break because of this change, and what must be fixed first?**
+> **What will break because of this data-quality regression, and what must be fixed first?**
 
 The project has two runnable surfaces:
 
@@ -45,15 +45,15 @@ Expected: `status: ok`, plus a DataHub Core reachability report.
 
 ## 3. Run the simplest convincing demo
 
-Open the public site locally with `npm run dev`, then use `http://localhost:4173`.
+Open the local site with `npm run dev`, then use `http://localhost:4173`.
 
-1. Click **Simulate breaking change**.
+1. Click **Simulate quality regression**.
 2. Click **Show impact and fix**.
 3. Read the result in this order:
-   - **What breaks:** `customer_360`, `churn_features`, and served model `churn_v4`.
-   - **Why:** the rename removes `customer_tenure_days` with no compatibility alias.
-   - **Fix to ship first:** create a view that maps `tenure_days AS customer_tenure_days`.
-   - **Then validate:** rerun scan, compare feature values for one release, run the model feature-contract test, then remove the alias.
+   - **What breaks:** `payment_risk_events`, `fraud_features`, and served model `fraud_risk_v2`.
+   - **Why:** `account_age_days` is 18% null, exceeding its 0.1% data-quality SLO.
+   - **Fix to ship first:** deploy the guarded view that uses the approved fallback and records `account_age_days_imputed`.
+   - **Then validate:** verify the source null rate for one release, compare feature distributions, run the model feature-contract test, then remove the guardrail.
 
 When the site is served from `localhost`, it automatically calls `http://localhost:8090`. On GitHub Pages it uses the same deterministic flow without requiring your local API.
 
@@ -63,17 +63,19 @@ When the site is served from `localhost`, it automatically calls `http://localho
 curl -X POST http://localhost:8090/api/scans \
   -H 'Content-Type: application/json' \
   -d '{
-    "source_asset": "warehouse.prod.orders_raw",
-    "previous_column": "customer_tenure_days",
-    "replacement_column": "tenure_days",
-    "change_type": "column_renamed",
-    "compatibility_alias_present": false
+    "source_asset": "payments.prod.transaction_events",
+    "field_name": "account_age_days",
+    "change_type": "null_rate_regression",
+    "baseline_null_rate": 0.0,
+    "observed_null_rate": 0.18,
+    "maximum_null_rate": 0.001,
+    "guardrail_present": false
   }'
 ```
 
-The response contains `risk_score: 100`, all three affected assets, migration SQL, configuration edits, validation steps, owner, and rollback. This is actionable: the engineer knows exactly what to change before the next pipeline run.
+The response contains `risk_score: 100`, all three affected assets, guardrail SQL, configuration edits, validation steps, owner, and rollback. This is actionable: the engineer knows what to deploy before the next scoring run.
 
-To demonstrate a controlled migration, send the same request with `"compatibility_alias_present": true`. Risk becomes `20`, no asset is listed as broken, and the response tells the team how to safely finish the migration later.
+To demonstrate controlled recovery, send the same request with `"guardrail_present": true`. Risk becomes `20`, no asset is listed as immediately broken, and the response tells the team how to safely remove the guardrail after recovery.
 
 ## 5. Verify required DataHub components
 

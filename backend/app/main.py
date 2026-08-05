@@ -50,9 +50,9 @@ def reset_demo() -> dict:
 @app.post("/api/demo/breaking-change")
 def simulate_breaking_change() -> dict:
     return {
-        "scenario": "breaking-change",
+        "scenario": "null-rate-regression",
         "change": ChangeRequest().model_dump(),
-        "message": "Source rename injected without a compatibility alias. Run a scan to see exactly what breaks.",
+        "message": "A source data-quality regression was injected: account_age_days is now 18% null. Run a scan to see exactly what breaks.",
     }
 
 

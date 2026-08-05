@@ -1,7 +1,7 @@
 {
-  "title": "[ML Lineage Guardian][Critical] Migrate customer_tenure_days consumers before source rename",
-  "body": "## Finding C-01\n\nA source column rename affects the served model `ml.churn_v4`.\n\n- **Severity:** critical\n- **Risk score:** 100\n- **Lineage:** `orders_raw → customer_360 → churn_features → churn_v4`\n- **Required action:** add a compatibility alias, migrate consumers, then validate model features.\n\nGenerated from deterministic synthetic fixture `risk-report-c-01-2026-08-02`.",
-  "labels": ["ml-lineage", "schema-change", "severity:critical"],
-  "assignees": ["team-commerce-data", "team-retention-ml"],
-  "metadata": { "finding_id": "C-01", "report_id": "risk-report-c-01-2026-08-02", "dry_run": true }
+  "title": "[ML Lineage Guardian][Critical] Repair account_age_days null-rate breach before fraud scoring",
+  "body": "## Finding Q-01\n\nA source quality regression affects served model `ml.fraud_risk_v2`.\n\n- **Severity:** critical\n- **Risk score:** 100\n- **Lineage:** `transaction_events → payment_risk_events → fraud_features → fraud_risk_v2`\n- **Required action:** ship the guarded feature view, add the missingness flag, repair the source, then validate model features.\n\nGenerated from deterministic synthetic fixture `risk-report-q-01-2026-08-05`.",
+  "labels": ["ml-lineage", "data-quality", "severity:critical"],
+  "assignees": ["team-payments-data", "team-fraud-ml"],
+  "metadata": { "finding_id": "Q-01", "report_id": "risk-report-q-01-2026-08-05", "dry_run": true }
 }

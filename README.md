@@ -1,28 +1,28 @@
 # ML Lineage Guardian
 
-> **What will break because of this data change — and what must be fixed first?**
+> **What will break because of this data-quality regression — and what must be fixed first?**
 
-ML Lineage Guardian is an ML change-impact and remediation system. It does **not** answer “can this change be approved?”. It traces a proposed schema change through transformations, feature groups, and served models, then returns:
+ML Lineage Guardian is an ML change-impact and remediation system. It does **not** reduce a production incident to a pass/fail approval. It traces a data-quality regression through transformations, feature groups, and served models, then returns:
 
-1. the exact assets that break;
+1. the exact assets that are exposed;
 2. the failure mode for each asset;
 3. a transparent risk score;
-4. compatibility SQL, consumer configuration changes, validation checks, owner, and rollback.
+4. guardrail SQL, consumer configuration changes, validation checks, owner, and rollback.
 
-For example, renaming `customer_tenure_days` to `tenure_days` without an alias does not produce a vague “critical” badge. Guardian states that `customer_360` fails, `churn_features` cannot materialize, and served model `churn_v4` can receive a null input. It then generates the compatibility view that stops the breakage.
+The included demo models a payments source that starts emitting `account_age_days` as null for 18% of events, against a 0.1% SLO. Guardian shows that `payment_risk_events`, `fraud_features`, and served model `fraud_risk_v2` are at risk, then generates a guarded view with an imputation flag to ship before the next scoring run.
 
 **Public demo:** [denzasikora-lab.github.io/ml-lineage-guardian](https://denzasikora-lab.github.io/ml-lineage-guardian/)
 
 ## The simplest demo
 
 1. Open the public demo.
-2. Click **Simulate breaking change**.
+2. Click **Simulate quality regression**.
 3. Click **Show impact and fix**.
 4. Explain the result:
-   - The old column disappears.
-   - `customer_360`, `churn_features`, and `churn_v4` are affected.
-   - The first fix is a compatibility alias: `tenure_days AS customer_tenure_days`.
-   - Migrate consumers, validate feature values for one release, then remove the alias.
+   - `account_age_days` is 18% null; the source SLO allows 0.1%.
+   - `payment_risk_events`, `fraud_features`, and `fraud_risk_v2` are exposed through lineage.
+   - Ship the generated guarded view: it creates a documented fallback value and an `account_age_days_imputed` flag.
+   - Repair the source, compare feature distributions, run the feature-contract test, and remove the guardrail only after one healthy release window.
 
 The public page is deterministic and credential-free. The local production API below runs the same scenario through a real API alongside DataHub Core.
 
@@ -32,15 +32,15 @@ A risk score is only useful when it leads to an action.
 
 | Score | Meaning | What to do |
 | --- | --- | --- |
-| `0` | No contract change detected | No remediation required. |
-| `20` | Controlled migration; compatibility alias exists | Migrate consumers and schedule alias removal only after validation. |
-| `100` | A lineage-critical field disappears with no compatibility path | Ship the generated alias SQL now; patch consumers; run feature-contract validation before the next model run. |
+| `0` | Observed null rate stays within the source quality contract | No remediation required. |
+| `20` | A guarded view and missingness flag contain immediate impact | Repair the source and keep monitoring before removing the guardrail. |
+| `100` | A lineage-critical field breaches its null-rate SLO with no guardrail | Ship the generated guarded view now; add the missingness feature; run feature-contract validation before the next model run. |
 
-For C-01, the score is transparent: incompatible contract change (45), served-model exposure (30), three downstream assets (15), and high lineage confidence (10).
+For Q-01, the score is transparent: null-rate SLO breach (45), served-model exposure (30), three downstream assets (15), and high lineage confidence (10).
 
 ## Production run: DataHub Core + API
 
-The repository includes a real FastAPI service that listens on port `8090`, probes the running DataHub Core, exposes DataHub Agent Context Kit status, and returns complete impact reports. It is designed to run beside the existing DataHub Docker stack.
+The repository includes a FastAPI service on port `8090`. It probes the running DataHub Core, exposes DataHub Agent Context Kit status, and returns complete impact reports. It is designed to run beside the existing DataHub Docker stack.
 
 Prerequisites: Docker Desktop, Node.js 20+, and a running DataHub Core at `http://localhost:8080`.
 
@@ -65,11 +65,13 @@ Direct API example:
 curl -X POST http://localhost:8090/api/scans \
   -H 'Content-Type: application/json' \
   -d '{
-    "source_asset": "warehouse.prod.orders_raw",
-    "previous_column": "customer_tenure_days",
-    "replacement_column": "tenure_days",
-    "change_type": "column_renamed",
-    "compatibility_alias_present": false
+    "source_asset": "payments.prod.transaction_events",
+    "field_name": "account_age_days",
+    "change_type": "null_rate_regression",
+    "baseline_null_rate": 0.0,
+    "observed_null_rate": 0.18,
+    "maximum_null_rate": 0.001,
+    "guardrail_present": false
   }'
 ```
 
@@ -99,12 +101,12 @@ Configure the MCP template with a locally stored DataHub token; do not commit a 
 
 ```mermaid
 flowchart LR
-  Change[Proposed source change] --> Diff[Contract diff]
+  Regression[Observed null-rate regression] --> Contract[Quality-contract check]
   Core[DataHub Core\nmetadata + lineage] --> Context[Agent Context Kit\nread-only context]
-  Diff --> Impact[Impact resolver]
+  Contract --> Impact[Impact resolver]
   Context --> Impact
   Impact --> Breaks[What breaks\nasset + failure mode]
-  Impact --> Fix[What to fix first\nSQL + config + tests]
+  Impact --> Fix[What to fix first\nguarded SQL + config + tests]
   Breaks --> API[Guardian API]
   Fix --> API
   API --> Demo[Local UI / public demo]
@@ -116,14 +118,14 @@ GitHub Pages hosts the static public demo. Docker hosts the API locally beside D
 
 ## Sample outputs
 
-All artifacts are deterministic, synthetic, and free of secrets or PII. They use the same `customer_tenure_days` rename as the demo.
+All artifacts are deterministic, synthetic, and free of secrets or PII. They use the same `account_age_days` null-rate regression as the demo.
 
 | Directory | Artifact | How it is used |
 | --- | --- | --- |
-| [baseline/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/baseline) | Source contract and model lineage path | Establishes what is safe before a change. |
-| [breaking-change/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/breaking-change) | Schema diff and blast radius | Shows why three downstream assets are exposed. |
-| [reports/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/reports) | Structured C-01 risk report | Gives a machine-readable impact decision record. |
-| [generated-fixes/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/generated-fixes) | Remediation plan, SQL, and patch | Gives the engineer the concrete next change. |
+| [baseline/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/baseline) | Source quality contract and model lineage path | Establishes the healthy baseline before the regression. |
+| [breaking-change/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/breaking-change) | Nullability contract diff and blast radius | Shows why three downstream assets are exposed. |
+| [reports/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/reports) | Structured Q-01 risk report | Gives a machine-readable impact record. |
+| [generated-fixes/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/generated-fixes) | Guardrail plan, SQL, and patch | Gives the engineer the concrete next change. |
 | [writeback/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/writeback) | DataHub and GitHub payloads | Keeps writes reviewable and dry-run by default. |
 | [screenshots/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/screenshots) | Capture guidance | Keeps the demo visual evidence reproducible. |
 
@@ -135,7 +137,7 @@ See [examples/README.md](examples/README.md) for the full artifact map.
 npm test
 ```
 
-This builds the static page and validates the public demo, required artifacts, all three DataHub configurations, API/compose setup, concrete remediation content, and backend test coverage. For the Python risk-engine tests inside the production image:
+This builds the static page and validates the public demo, required artifacts, all three DataHub configurations, API/compose setup, concrete guardrail content, and backend test coverage. For the Python risk-engine tests inside the production image:
 
 ```bash
 docker compose run --rm guardian-api python -m unittest discover -s tests -v

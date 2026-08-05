@@ -1,17 +1,21 @@
-diff --git a/models/customer_360.sql b/models/customer_360.sql
+diff --git a/models/payment_risk_events.sql b/models/payment_risk_events.sql
 index demo000..demo001 100644
---- a/models/customer_360.sql
-+++ b/models/customer_360.sql
-@@ -7,7 +7,7 @@ select
-   customer_id,
--  customer_tenure_days
-+  tenure_days
- from {{ source('warehouse', 'orders_raw') }}
-diff --git a/features/churn_features.yaml b/features/churn_features.yaml
+--- a/models/payment_risk_events.sql
++++ b/models/payment_risk_events.sql
+@@ -7,7 +7,8 @@ select
+   transaction_id,
+   account_id,
+-  account_age_days
++  COALESCE(account_age_days, 365) AS account_age_days,
++  account_age_days IS NULL AS account_age_days_imputed
+ from {{ source('payments', 'transaction_events') }}
+diff --git a/features/fraud_features.yaml b/features/fraud_features.yaml
 index demo002..demo003 100644
---- a/features/churn_features.yaml
-+++ b/features/churn_features.yaml
-@@ -14,4 +14,4 @@ features:
-   - name: customer_tenure_days
--    expression: customer_tenure_days
-+    expression: tenure_days
+--- a/features/fraud_features.yaml
++++ b/features/fraud_features.yaml
+@@ -14,4 +14,7 @@ features:
+   - name: account_age_days
+     expression: account_age_days
++  - name: account_age_days_imputed
++    expression: account_age_days_imputed
++    description: true when the approved fallback protects an incomplete source event

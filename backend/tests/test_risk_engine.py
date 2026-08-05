@@ -5,32 +5,37 @@ from app.risk_engine import evaluate_change
 
 
 class RiskEngineTests(unittest.TestCase):
-    def test_renaming_a_feature_source_without_alias_reports_exact_breakage(self):
-        report = evaluate_change(ChangeRequest())
-        finding = report["finding"]
+    def test_null_rate_breach_reports_exact_fraud_breakage(self):
+        finding = evaluate_change(ChangeRequest())["finding"]
 
-        self.assertEqual(finding["finding_id"], "C-01")
+        self.assertEqual(finding["finding_id"], "Q-01")
         self.assertEqual(finding["risk_score"], 100)
         self.assertEqual([item["asset"] for item in finding["what_breaks"]], [
-            "analytics.customer_360",
-            "ml.churn_features",
-            "ml.churn_v4",
+            "analytics.payment_risk_events",
+            "ml.fraud_features",
+            "ml.fraud_risk_v2",
         ])
 
-    def test_compatibility_alias_changes_critical_breakage_to_controlled_migration(self):
-        report = evaluate_change(ChangeRequest(compatibility_alias_present=True))
-        finding = report["finding"]
+    def test_guardrail_changes_critical_breakage_to_controlled_recovery(self):
+        finding = evaluate_change(ChangeRequest(guardrail_present=True))["finding"]
 
         self.assertEqual(finding["severity"], "medium")
         self.assertEqual(finding["risk_score"], 20)
         self.assertEqual(finding["what_breaks"], [])
 
-    def test_remediation_contains_a_concrete_alias_and_verification_plan(self):
-        report = evaluate_change(ChangeRequest())
-        remediation = report["finding"]["remediation"]
+    def test_healthy_null_rate_is_safe(self):
+        finding = evaluate_change(ChangeRequest(observed_null_rate=0.001))["finding"]
 
-        self.assertIn("tenure_days AS customer_tenure_days", remediation["migration_sql"])
-        self.assertIn("models/customer_360.sql", remediation["configuration_patch"])
+        self.assertEqual(finding["severity"], "safe")
+        self.assertEqual(finding["risk_score"], 0)
+        self.assertEqual(finding["what_breaks"], [])
+
+    def test_remediation_contains_a_concrete_guardrail_and_verification_plan(self):
+        remediation = evaluate_change(ChangeRequest())["finding"]["remediation"]
+
+        self.assertIn("COALESCE(account_age_days, 365)", remediation["guardrail_sql"])
+        self.assertIn("account_age_days_imputed", remediation["guardrail_sql"])
+        self.assertIn("features/fraud_features.yaml", remediation["configuration_patch"])
         self.assertEqual(len(remediation["validate_before_removal"]), 3)
 
 

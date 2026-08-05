@@ -1,17 +1,19 @@
 {
-  "comparison_id": "diff-orders-raw-2026-08-02",
+  "comparison_id": "quality-contract-diff-transaction-events-2026-08-05",
   "baseline_contract": "2026.08.0",
   "candidate_contract": "2026.08.1",
-  "asset": "urn:mlg:dataset:warehouse.prod.orders_raw",
+  "asset": "urn:mlg:dataset:payments.prod.transaction_events",
   "compatibility": "breaking",
   "changes": [
     {
-      "change_type": "column_renamed_without_alias",
-      "before": { "name": "customer_tenure_days", "type": "integer", "nullable": false },
-      "after": { "name": "tenure_days", "type": "integer", "nullable": false },
-      "compatibility_reason": "Downstream contracts reference customer_tenure_days and no compatibility alias or projection is declared.",
+      "change_type": "non_null_contract_regression",
+      "field": "account_age_days",
+      "before": { "nullable": false, "observed_null_rate": 0.0 },
+      "after": { "nullable": true, "observed_null_rate": 0.18 },
+      "quality_slo": { "maximum_null_rate": 0.001 },
+      "compatibility_reason": "The observed null rate exceeds the source quality SLO and downstream fraud features require a populated account-age value.",
       "severity": "critical"
     }
   ],
-  "generated_at": "2026-08-02T12:00:03Z"
+  "generated_at": "2026-08-05T12:00:03Z"
 }

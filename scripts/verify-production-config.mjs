@@ -13,9 +13,10 @@ assert.match(compose, /guardian-api/);
 assert.match(compose, /host\.docker\.internal:8080/);
 assert.match(api, /@app\.post\("\/api\/scans"\)/);
 assert.match(api, /@app\.get\("\/api\/datahub\/status"\)/);
-assert.match(engine, /What will break because of this change/);
-assert.match(engine, /AS \{change\.previous_column\}/);
+assert.match(engine, /What will break because of this data-quality regression/);
+assert.match(engine, /COALESCE\(\{change\.field_name\}, 365\)/);
+assert.doesNotMatch(engine, /previous_column|replacement_column|compatibility_alias_present/);
 assert.match(docs, /docker compose up --build/);
-assert.match(backendTest, /test_remediation_contains_a_concrete_alias/);
+assert.match(backendTest, /test_remediation_contains_a_concrete_guardrail/);
 
-console.log("Production API, concrete remediation, and DataHub wiring configuration verified.");
+console.log("Production API, concrete quality guardrail, and DataHub wiring configuration verified.");

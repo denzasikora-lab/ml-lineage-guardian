@@ -1,12 +1,12 @@
 {
-  "path_id": "lineage-churn-v4-customer-tenure-days",
-  "target": "urn:mlg:model:ml.churn_v4",
-  "source_column": "urn:mlg:dataset:warehouse.prod.orders_raw#customer_tenure_days",
+  "path_id": "lineage-fraud-risk-v2-account-age-days",
+  "target": "urn:mlg:model:ml.fraud_risk_v2",
+  "source_field": "urn:mlg:dataset:payments.prod.transaction_events#account_age_days",
   "hops": [
-    { "order": 0, "asset": "warehouse.prod.orders_raw", "column": "customer_tenure_days", "role": "source" },
-    { "order": 1, "asset": "analytics.customer_360", "column": "customer_tenure_days", "role": "transformation" },
-    { "order": 2, "asset": "ml.churn_features", "column": "customer_tenure_days", "role": "feature" },
-    { "order": 3, "asset": "ml.churn_v4", "role": "served_model" }
+    { "order": 0, "asset": "payments.prod.transaction_events", "field": "account_age_days", "role": "source" },
+    { "order": 1, "asset": "analytics.payment_risk_events", "field": "account_age_days", "role": "transformation" },
+    { "order": 2, "asset": "ml.fraud_features", "field": "account_age_days", "role": "feature" },
+    { "order": 3, "asset": "ml.fraud_risk_v2", "role": "served_model" }
   ],
   "resolution_confidence": 0.98
 }
