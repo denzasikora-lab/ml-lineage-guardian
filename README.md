@@ -25,6 +25,19 @@ The included demo models a payments source that is 132 minutes late against a 15
 
 The public page is deterministic and credential-free. The local production API below runs the same scenario through a real API alongside DataHub Core.
 
+## Demo scenarios
+
+The one-page public demo contains six deterministic, synthetic incident stories. They demonstrate lineage-aware detection, impact analysis, and recovery without credentials, DataHub, or external services.
+
+| Scenario | Visual evidence | Risk |
+| --- | --- | --- |
+| Source freshness SLO breach | `132 min` observed / `15 min` allowed | `100` |
+| Online/offline feature desync | offline velocity `18` / online `7` | `90` |
+| Duplicate event replay | `124` expected / `248` observed | `80` |
+| Partial backfill failure | `1h 17m` complete / `43 min` missing | `75` |
+| Out-of-order late event | `09:57` arrives after windows through `10:09` | `70` |
+| Stale lineage metadata | pipeline `fraud_risk_v3` / catalog `fraud_risk_v2` | `65` |
+
 ## Interface
 
 The interactive demo uses [Konsta UI](https://konstaui.com/) v5 with its React iOS theme, plus a custom liquid-glass treatment for translucent cards, blur, and iPhone-style depth. Konsta UI provides the actual `App`, `Page`, `Block`, `Button`, and `Glass` components; it is not just a visual reference.

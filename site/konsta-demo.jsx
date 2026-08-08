@@ -1,107 +1,85 @@
-import { useState } from "react";
-import { App, Block, Button, Glass, Page } from "konsta/react";
-
-const change = {
-  source_asset: "payments.prod.authorizations",
-  freshness_field: "event_time",
-  change_type: "freshness_slo_breach",
-  observed_lag_minutes: 132,
-  maximum_lag_minutes: 15,
-  publish_guardrail_active: false,
-};
-
-const fallbackFinding = {
-  finding_id: "F-01",
-  risk_score: 100,
-  what_breaks: [
-    ["analytics.payment_velocity_15m", "Recent authorizations are absent from 15-minute velocity windows."],
-    ["ml.fraud_velocity_features", "Velocity features undercount current payment activity."],
-    ["ml.fraud_risk_v2", "The model can miss rapid authorization bursts because it scores stale features."],
-  ],
-  remediation: {
-    backfill_sql: "BEGIN;\nDELETE FROM analytics.payment_velocity_15m\nWHERE window_start >= TIMESTAMP '2026-08-05 10:00:00+00'\n  AND window_start < TIMESTAMP '2026-08-05 12:12:00+00';\n\nINSERT INTO analytics.payment_velocity_15m (window_start, account_id, authorization_count_15m)\nSELECT date_bin(INTERVAL '15 minutes', event_time, TIMESTAMP '2000-01-01 00:00:00+00'), account_id, COUNT(*)\nFROM payments.prod.authorizations\nWHERE event_time >= TIMESTAMP '2026-08-05 10:00:00+00'\n  AND event_time < TIMESTAMP '2026-08-05 12:12:00+00'\nGROUP BY 1, 2;\nCOMMIT;",
-    validate_before_resume: [
-      "Watermark is at or below 15 minutes twice in succession.",
-      "Rebuilt authorization counts match the source event count.",
-      "fraud_risk_v2 passes online/offline velocity-feature parity.",
-    ],
-  },
-};
+import { useEffect, useRef, useState } from "react";
+import { App, Button, Glass, Page } from "konsta/react";
+import { demoScenarios, freshnessChange } from "./scenarios.js";
 
 const apiBase = new URLSearchParams(window.location.search).get("api") || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? `http://${window.location.hostname}:8090` : "");
+const delay = (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 
-async function scan() {
-  if (!apiBase) return fallbackFinding;
+function apiResult(scenario, finding) {
+  if (!finding) return scenario;
+  return {
+    ...scenario,
+    riskScore: finding.risk_score,
+    severity: finding.severity || scenario.severity,
+    impact: finding.what_breaks.map((item) => [item.asset, item.failure]),
+    remediation: finding.remediation.goal,
+    recoveryArtifact: finding.remediation.backfill_sql,
+    validation: finding.remediation.validate_before_resume,
+  };
+}
+
+async function loadFreshnessFinding(scenario) {
+  if (!apiBase) return scenario;
   try {
     await fetch(`${apiBase}/api/demo/breaking-change`, { method: "POST" });
-    const response = await fetch(`${apiBase}/api/scans`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(change),
-    });
+    const response = await fetch(`${apiBase}/api/scans`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(freshnessChange) });
     if (!response.ok) throw new Error("Scan API unavailable");
-    return (await response.json()).finding;
+    return apiResult(scenario, (await response.json()).finding);
   } catch {
-    return fallbackFinding;
+    return scenario;
   }
 }
 
-function breakageEntries(whatBreaks) {
-  return whatBreaks.map((item) => (Array.isArray(item) ? item : [item.asset, item.failure]));
+function ScenarioVisual({ scenario }) {
+  if (scenario.visual === "parity") return <div className="scenario-compare"><div><small>OFFLINE</small><strong>18</strong></div><span>≠</span><div className="danger"><small>ONLINE</small><strong>7</strong></div></div>;
+  if (scenario.visual === "duplicate") return <div className="duplicate-visual"><div className="event-bar expected"><span>124 unique</span></div><div className="event-bar replay"><span>+124 replayed</span></div><p>248 observed events — one window processed twice.</p></div>;
+  if (scenario.visual === "backfill") return <div className="backfill-visual"><div className="backfill-times"><span>10:00</span><span>11:17</span><span>12:00</span></div><div className="backfill-rail"><i /><b /></div><p><strong>Completed</strong> 1h 17m <span>·</span> <em>43 min missing</em></p></div>;
+  if (scenario.visual === "timeline") return <div className="event-timeline"><span>10:01</span><span>10:04</span><span>10:09</span><strong>09:57<br /><small>late</small></strong></div>;
+  if (scenario.visual === "lineage-mismatch") return <div className="lineage-mismatch"><div><small>PIPELINE</small><strong>fraud_risk_v3</strong></div><span>≠</span><div className="danger"><small>CATALOG</small><strong>fraud_risk_v2</strong></div></div>;
+  return <div className="freshness-visual"><strong>132 min</strong><span>observed source lag</span><i /><b>15 min allowed</b></div>;
 }
 
-export function KonstaDemo() {
-  const [status, setStatus] = useState("Ready");
-  const [finding, setFinding] = useState(null);
+function ScenarioSection({ scenario }) {
+  const [lines, setLines] = useState([]);
+  const [result, setResult] = useState(null);
   const [running, setRunning] = useState(false);
+  const consoleRef = useRef(null);
 
-  async function runDemo() {
+  useEffect(() => {
+    if (consoleRef.current) consoleRef.current.scrollTop = consoleRef.current.scrollHeight;
+  }, [lines]);
+
+  async function runScenario() {
     if (running) return;
     setRunning(true);
-    setStatus("Creating the late-data incident and mapping its lineage…");
-    const result = await scan();
-    setFinding(result);
-    setStatus("F-01 found — recovery plan is ready below.");
+    setResult(null);
+    setLines([]);
+    for (const line of scenario.consoleSteps) {
+      await delay(240);
+      setLines((current) => [...current, line]);
+    }
+    setResult(scenario.id === "freshness-slo-breach" ? await loadFreshnessFinding(scenario) : scenario);
     setRunning(false);
   }
 
+  const display = result || scenario;
   return (
-    <App theme="ios" dark>
-      <Page className="konsta-demo-page">
-        <Glass className="liquid-glass konsta-hero-card">
-          <p className="konsta-kicker">Konsta UI · iOS theme · Liquid Glass</p>
-          <h2>One button. A real incident story.</h2>
-          <p>Payment authorizations arrive 132 minutes late instead of within 15 minutes. Run the demo to see what breaks and what the on-call team does next.</p>
-          <Button large raised className="konsta-run-button" onClick={runDemo} disabled={running}>
-            {running ? "Mapping what breaks…" : "Run the demo"}
-          </Button>
-          <p className="konsta-truth"><u><strong>Clicking this button creates a deterministic late-data incident, traces its three downstream assets, and shows the exact recovery SQL. On GitHub Pages it stays in the browser; on localhost it also calls Guardian API, which checks DataHub Core health only.</strong></u></p>
-          <p className="konsta-status" role="status">{status}</p>
-        </Glass>
-
-        <Block strong inset className="liquid-glass konsta-steps">
-          <div><b>Step 1</b><span>Press Run the demo.</span></div>
-          <div><b>Step 2</b><span>Read what breaks.</span></div>
-          <div><b>Step 3</b><span>Copy the recovery plan.</span></div>
-        </Block>
-
-        {finding && (
-          <>
-            <Glass className="liquid-glass konsta-result-card">
-              <div className="konsta-finding-top"><span>CRITICAL · {finding.finding_id}</span><strong>Risk score {finding.risk_score}/100</strong></div>
-              <h3>What breaks</h3>
-              <ul>{breakageEntries(finding.what_breaks).map(([asset, failure]) => <li key={asset}><strong>{asset}</strong><span>{failure}</span></li>)}</ul>
-            </Glass>
-            <Glass className="liquid-glass konsta-result-card konsta-fix-card">
-              <p className="konsta-kicker">Do this first</p>
-              <h3>Pause stale publication. Backfill the missing window.</h3>
-              <pre>{finding.remediation.backfill_sql}</pre>
-              <h4>Resume only when</h4>
-              <ol>{finding.remediation.validate_before_resume.map((step) => <li key={step}>{step}</li>)}</ol>
-            </Glass>
-          </>
-        )}
-      </Page>
-    </App>
+    <section className="scenario-section" id={scenario.id} aria-labelledby={`${scenario.id}-title`}>
+      <Glass className="liquid-glass scenario-shell">
+        <header className="scenario-header">
+          <div><p className="konsta-kicker">Scenario {scenario.number} · synthetic incident</p><h2 id={`${scenario.id}-title`}>{scenario.title}</h2><p>{scenario.description}</p></div>
+          <div className="scenario-action"><span className={`scenario-risk ${scenario.severity}`}>RISK {scenario.riskScore}/100</span><Button large raised className="konsta-run-button" onClick={runScenario} disabled={running}>{running ? "Executing incident…" : "Run scenario"}</Button></div>
+        </header>
+        <div className="scenario-workspace">
+          <div className="scenario-evidence"><div className="scenario-metrics">{scenario.metrics.map((metric) => <div className={metric.tone || ""} key={metric.label}><small>{metric.label}</small><strong>{metric.value}</strong></div>)}</div><ScenarioVisual scenario={scenario} /><div className="scenario-lineage">{scenario.lineage.map((asset, index) => <span key={asset}>{asset}{index < scenario.lineage.length - 1 && <i>→</i>}</span>)}</div></div>
+          <div className="scenario-console"><div className="console-top"><span className="console-dots"><i /><i /><i /></span><span>guardian / incident-runner</span><strong>{running ? "RUNNING" : result ? "READY" : "STANDBY"}</strong></div><div className="scenario-console-body" ref={consoleRef} aria-live="polite">{lines.length ? lines.map((line, index) => <p key={`${line}-${index}`}><span>{String(index + 1).padStart(2, "0")}</span><b>{index === lines.length - 1 && !result ? "›" : "✓"}</b>{line}</p>) : <p className="console-placeholder">Press Run scenario to replay this incident.</p>}</div></div>
+        </div>
+        {result && <div className="scenario-results"><div><p className="konsta-kicker">What breaks</p><ul>{display.impact.map(([asset, failure]) => <li key={asset}><strong>{asset}</strong><span>{failure}</span></li>)}</ul></div><div><p className="konsta-kicker">Why it breaks</p><p className="result-copy">{display.why}</p><p className="konsta-kicker remediation-label">Recommended remediation</p><p className="result-copy"><strong>{display.remediation}</strong></p>{display.recoveryArtifact && <pre className="recovery-artifact">{display.recoveryArtifact}</pre>}</div><div><p className="konsta-kicker">Resume only when</p><ol>{display.validation.map((item) => <li key={item}>{item}</li>)}</ol></div></div>}
+      </Glass>
+    </section>
   );
+}
+
+export function KonstaDemo() {
+  return <App theme="ios" dark><Page className="konsta-demo-page"><Glass className="liquid-glass konsta-demo-intro"><p className="konsta-kicker">Interactive ML incident story · six deterministic scenarios</p><h2>Run an incident. Watch the evidence. Ship the fix.</h2><p>Each scenario is synthetic and browser-based on GitHub Pages. The first scenario can additionally call the local Guardian API; the other five deliberately need no credentials, services, or DataHub connection.</p><div className="demo-scroll-cue"><span>01 Freshness</span><span>02 Desync</span><span>03 Replay</span><span>04 Backfill</span><span>05 Late event</span><span>06 Lineage</span></div></Glass><div className="scenario-stack">{demoScenarios.map((scenario) => <ScenarioSection key={scenario.id} scenario={scenario} />)}</div></Page></App>;
 }
