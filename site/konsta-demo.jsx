@@ -5,6 +5,62 @@ import { demoScenarios, freshnessChange } from "./scenarios.js";
 const apiBase = new URLSearchParams(window.location.search).get("api") || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? `http://${window.location.hostname}:8090` : "");
 const delay = (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 
+function readableCoreStatus(core) {
+  if (!core) return "Waiting for local API status";
+  return core.reachable ? "Local GMS reachable" : "Configured; GMS not reachable";
+}
+
+function readableAgentStatus(agent) {
+  if (!agent) return "Waiting for local API status";
+  if (!agent.installed) return "Package not available in local API";
+  return agent.connection_verified ? `${agent.read_only_tool_count} read-only tools verified` : "Installed; read-only tools configured";
+}
+
+function DataHubProof() {
+  const [localStatus, setLocalStatus] = useState(null);
+
+  useEffect(() => {
+    if (!apiBase) return undefined;
+    let cancelled = false;
+
+    async function readStatus() {
+      try {
+        const response = await fetch(`${apiBase}/api/datahub/status`);
+        if (!response.ok) throw new Error("DataHub status API unavailable");
+        const status = await response.json();
+        if (!cancelled) setLocalStatus(status);
+      } catch {
+        if (!cancelled) setLocalStatus({ unavailable: true });
+      }
+    }
+
+    readStatus();
+    return () => { cancelled = true; };
+  }, []);
+
+  const publicDemo = !apiBase;
+  const apiUnavailable = localStatus?.unavailable;
+  const coreStatus = publicDemo ? "Public demo: no credentials used" : apiUnavailable ? "Local API unavailable" : readableCoreStatus(localStatus?.core);
+  const agentStatus = publicDemo ? "Public demo: no agent call made" : apiUnavailable ? "Local API unavailable" : readableAgentStatus(localStatus?.agent_context_kit);
+
+  return (
+    <Glass className="liquid-glass datahub-proof" aria-label="What happens under the hood">
+      <div className="datahub-proof-heading">
+        <p className="konsta-kicker">DataHub integration · visible by design</p>
+        <h3>What happens under the hood</h3>
+        <p>The public page replays synthetic evidence without credentials. Local production mode uses the same UI alongside the configured DataHub integration.</p>
+      </div>
+      <div className="datahub-proof-grid">
+        <article><b>01</b><h4>DataHub OSS / Core</h4><p>Supplies the end-to-end lineage graph and metadata system of record.</p><small>{coreStatus}</small></article>
+        <article><b>02</b><h4>DataHub MCP Server</h4><p>Gives agents structured schemas, owners, dependencies, and downstream ML assets.</p><small>Configured locally; static Pages never invokes MCP</small></article>
+        <article><b>03</b><h4>Agent Context Kit</h4><p>Exposes that context to Guardian through read-only agent tools.</p><small>{agentStatus}</small></article>
+        <article><b>04</b><h4>Human-approved write-back</h4><p>Guardian prepares a reviewable payload; live catalog mutation needs approval.</p><small>Dry run by default · live writes disabled</small></article>
+      </div>
+      <p className="datahub-proof-note">{publicDemo ? "Truthful public mode: deterministic browser fixtures only — no DataHub connection is claimed." : "Truthful local mode: status above is read from the Guardian API; MCP is shown as configured until a client verifies a real query."}</p>
+    </Glass>
+  );
+}
+
 function apiResult(scenario, finding) {
   if (!finding) return scenario;
   return {
@@ -81,5 +137,5 @@ function ScenarioSection({ scenario }) {
 }
 
 export function KonstaDemo() {
-  return <App theme="ios" dark><Page className="konsta-demo-page"><Glass className="liquid-glass konsta-demo-intro"><p className="konsta-kicker">Interactive ML incident story · six deterministic scenarios</p><h2>Run an incident. Watch the evidence. Ship the fix.</h2><p>Each scenario is synthetic and browser-based on GitHub Pages. The first scenario can additionally call the local Guardian API; the other five deliberately need no credentials, services, or DataHub connection.</p><div className="demo-scroll-cue"><span>01 Freshness</span><span>02 Desync</span><span>03 Replay</span><span>04 Backfill</span><span>05 Late event</span><span>06 Lineage</span></div></Glass><div className="scenario-stack">{demoScenarios.map((scenario) => <ScenarioSection key={scenario.id} scenario={scenario} />)}</div></Page></App>;
+  return <App theme="ios" dark><Page className="konsta-demo-page"><Glass className="liquid-glass konsta-demo-intro"><p className="konsta-kicker">Interactive ML incident story · six deterministic scenarios</p><h2>Run an incident. Watch the evidence. Ship the fix.</h2><p>Each scenario is synthetic and browser-based on GitHub Pages. The first scenario can additionally call the local Guardian API; the other five deliberately need no credentials, services, or DataHub connection.</p><div className="demo-scroll-cue"><span>01 Freshness</span><span>02 Desync</span><span>03 Replay</span><span>04 Backfill</span><span>05 Late event</span><span>06 Lineage</span></div></Glass><DataHubProof /><div className="scenario-stack">{demoScenarios.map((scenario) => <ScenarioSection key={scenario.id} scenario={scenario} />)}</div></Page></App>;
 }

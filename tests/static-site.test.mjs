@@ -40,6 +40,12 @@ test("build contains the interactive demo and required submission artifacts", as
   assert.match(konstaDemo, /from "konsta\/react"/);
   assert.match(konstaDemo, /<App theme="ios" dark>/);
   assert.match(konstaDemo, /<Glass/);
+  assert.match(konstaDemo, /What happens under the hood/);
+  assert.match(konstaDemo, /DataHub OSS \/ Core/);
+  assert.match(konstaDemo, /DataHub MCP Server/);
+  assert.match(konstaDemo, /Agent Context Kit/);
+  assert.match(konstaDemo, /\/api\/datahub\/status/);
+  assert.match(konstaDemo, /no DataHub connection is claimed/);
   assert.match(scenarios, /freshness_slo_breach/);
   assert.match(konstaDemo, /Run scenario/);
   assert.match(konstaDemo, /ScenarioSection/);

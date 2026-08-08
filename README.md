@@ -44,6 +44,8 @@ The interactive demo uses [Konsta UI](https://konstaui.com/) v5 with its React i
 
 **What the button does:** it creates a deterministic late-data incident, traces its three downstream assets, and displays the recovery SQL. On GitHub Pages it runs entirely in the browser and does not connect to DataHub. When the site runs locally, it calls Guardian API on port `8090`; that API only verifies the DataHub Core health endpoint on port `8080` before returning the deterministic demo report—it does not yet read or write the DataHub catalog.
 
+**What happens under the hood:** the visible glass panel above the scenarios separates configuration from live state. DataHub Core is the source of the lineage graph; the MCP Server gives agents structured access to schemas, owners, dependencies, and downstream ML assets; Agent Context Kit exposes those tools read-only; and Guardian prepares a dry-run payload that still needs human approval for any write. The public page is explicitly a credential-free simulation, not a claim of a live catalog connection.
+
 ## What a risk score means
 
 A risk score is only useful when it leads to an action.
@@ -114,6 +116,14 @@ make core-up
 
 Configure the MCP template with a locally stored DataHub token; do not commit a real token. The default Agent Context Kit path uses `include_mutations=False`, so a scan cannot silently alter catalog metadata. See [docs/DATAHUB.md](docs/DATAHUB.md).
 
+## What we learned
+
+The end-to-end lineage graph and DataHub MCP Server are the most useful parts of the integration: they give Guardian agents structured schemas, ownership, dependencies, and downstream ML assets, turning a raw signal into an explainable impact path and an owner-ready remediation.
+
+The initial local setup—connecting DataHub OSS, an MCP-capable client, and Agent Context Kit—takes the most care. The repository therefore documents one end-to-end path from local authentication through agent queries and bounded lineage traversal to reviewable DataHub writeback payloads in [docs/DATAHUB.md](docs/DATAHUB.md).
+
+The longer-term direction is native multi-agent orchestration with first-class MCP support: agents can safely read, reason over, and propose metadata updates with built-in guardrails, human approvals, and audit trails. Guardian deliberately keeps that final write step disabled until an operator enables a scoped integration.
+
 ## Architecture
 
 ```mermaid
@@ -147,6 +157,10 @@ All artifacts are deterministic, synthetic, and free of secrets or PII. They use
 | [screenshots/](https://github.com/denzasikora-lab/ml-lineage-guardian/tree/main/examples/screenshots) | Capture guidance | Keeps the demo visual evidence reproducible. |
 
 See [examples/README.md](examples/README.md) for the full artifact map.
+
+## Video narration
+
+For a six-case walkthrough that fits comfortably inside a 90-second recording, read [docs/VIDEO-SCRIPT.md](docs/VIDEO-SCRIPT.md).
 
 ## Verification
 
