@@ -30,14 +30,47 @@ class RiskEngineTests(unittest.TestCase):
         self.assertEqual((finding["finding_id"], finding["severity"], finding["risk_score"]), ("F-02", "critical", 90))
         self.assertIn("7 while the corrected offline value is 18", finding["what_breaks"][0]["failure"])
 
+    def test_feature_desynchronization_remediation_targets_online_offline_parity(self):
+        remediation = evaluate_change(ChangeRequest(change_type="feature_desynchronization"))["finding"]["remediation"]
+        self.assertEqual(remediation["owner"], "team-ml-platform")
+        self.assertEqual(
+            remediation["configuration_patch"]["features/fraud_velocity.yaml"]["publish_requires"],
+            "online_offline_parity == true",
+        )
+        self.assertEqual(len(remediation["validate_before_resume"]), 3)
+        self.assertTrue(all(isinstance(item, str) and item for item in remediation["validate_before_resume"]))
+        self.assertIn("paused", remediation["rollback"])
+        self.assertIn("feature snapshot", remediation["rollback"])
+
     def test_duplicate_events_reports_only_affected_assets(self):
         finding = evaluate_change(ChangeRequest(change_type="duplicate_events"))["finding"]
         self.assertEqual((finding["finding_id"], finding["severity"], finding["risk_score"]), ("F-03", "high", 80))
         self.assertEqual([item["asset"] for item in finding["what_breaks"]], ["analytics.payment_velocity_15m", "ml.fraud_risk_v2"])
 
+    def test_duplicate_events_remediation_targets_deduplication(self):
+        remediation = evaluate_change(ChangeRequest(change_type="duplicate_events"))["finding"]["remediation"]
+        self.assertEqual(remediation["owner"], "team-payments-data")
+        configuration_patch = remediation["configuration_patch"]["pipelines/authorizations.yaml"]
+        self.assertEqual(configuration_patch["deduplication_key"], "authorization_id")
+        self.assertTrue(configuration_patch["idempotent_replay"])
+        self.assertEqual(len(remediation["validate_before_resume"]), 3)
+        self.assertTrue(all(isinstance(item, str) and item for item in remediation["validate_before_resume"]))
+        self.assertIn("unpublished", remediation["rollback"])
+
     def test_out_of_order_events_can_be_safe(self):
         finding = evaluate_change(ChangeRequest(change_type="out_of_order_events", late_event_minutes=0))["finding"]
         self.assertEqual((finding["finding_id"], finding["severity"], finding["risk_score"]), ("S-00", "safe", 0))
+
+    def test_out_of_order_events_remediation_targets_late_window_reopen(self):
+        change = ChangeRequest(change_type="out_of_order_events", late_event_minutes=12)
+        remediation = evaluate_change(change)["finding"]["remediation"]
+        self.assertEqual(remediation["owner"], "team-payments-data")
+        configuration_patch = remediation["configuration_patch"]["pipelines/payment_velocity.yaml"]
+        self.assertEqual(configuration_patch["allowed_lateness_minutes"], change.late_event_minutes)
+        self.assertTrue(configuration_patch["reopen_finalized_windows"])
+        self.assertEqual(len(remediation["validate_before_resume"]), 3)
+        self.assertTrue(all(isinstance(item, str) and item for item in remediation["validate_before_resume"]))
+        self.assertIn("paused", remediation["rollback"])
 
     def test_partial_backfill_targets_only_missing_range(self):
         finding = evaluate_change(ChangeRequest(change_type="partial_backfill_failure"))["finding"]
