@@ -32,7 +32,7 @@ cd ..
 cp .env.example .env
 ```
 
-Set `DATAHUB_GMS_URL=http://host.docker.internal:8080` and `DATAHUB_GMS_TOKEN` in `.env`. Then start Guardian:
+Set `DATAHUB_GMS_URL=http://host.docker.internal:8080` and `DATAHUB_GMS_TOKEN` in `.env`. `LINEAGE_RESOLUTION_MODE=fixture` keeps the deterministic demo result; set it to `datahub` for strict live resolution, or `auto` to attempt a configured catalog. Then start Guardian:
 
 ```bash
 docker compose up --build
@@ -40,7 +40,7 @@ curl http://localhost:8090/health
 curl http://localhost:8090/api/datahub/status
 ```
 
-`/health` reports the actual Core reachability without returning a token. A reachable Core is required before calling this a live local integration.
+`/health` reports the actual Core reachability without returning a token. In `datahub` or configured `auto` mode, `POST /api/scans` verifies the source entity and performs a read-only, downstream, cycle-safe SDK traversal limited to three hops and fifty nodes. Scan provenance explicitly reports `datahub`, `fixture`, or `unresolved`; an ambiguous source, missing lineage, or failed live query is never represented as catalog proof.
 
 ## 2. Configure the DataHub MCP Server
 

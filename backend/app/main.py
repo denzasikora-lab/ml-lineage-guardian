@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agent_context import agent_context_status
-from .datahub import core_status
+from .datahub import core_status, resolve_lineage, risk_resolution
 from .models import ChangeRequest, WritebackRequest
 from .risk_engine import evaluate_change
 
@@ -58,7 +58,8 @@ def simulate_breaking_change() -> dict:
 
 @app.post("/api/scans")
 def create_scan(change: ChangeRequest) -> dict:
-    report = evaluate_change(change)
+    resolution = resolve_lineage(change.source_asset)
+    report = evaluate_change(change, resolution=risk_resolution(resolution))
     SCANS[report["scan_id"]] = report
     return report
 
