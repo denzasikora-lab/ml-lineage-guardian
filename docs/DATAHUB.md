@@ -32,7 +32,7 @@ cd ..
 cp .env.example .env
 ```
 
-Set `DATAHUB_GMS_URL=http://host.docker.internal:8080` and `DATAHUB_GMS_TOKEN` in `.env`. Then start Guardian:
+Set `DATAHUB_GMS_URL=http://host.docker.internal:8080` and `DATAHUB_GMS_TOKEN` in `.env`. `LINEAGE_RESOLUTION_MODE=fixture` keeps the deterministic demo result; set it to `datahub` for strict live resolution, or `auto` to attempt a configured catalog. Then start Guardian:
 
 ```bash
 docker compose up --build
@@ -40,7 +40,7 @@ curl http://localhost:8090/health
 curl http://localhost:8090/api/datahub/status
 ```
 
-`/health` reports the actual Core reachability without returning a token. A reachable Core is required before calling this a live local integration.
+`/health` reports the actual Core reachability without returning a token. In `datahub` or configured `auto` mode, `POST /api/scans` verifies the source entity and performs a read-only, downstream, cycle-safe SDK traversal limited to three hops and fifty nodes. Scan provenance explicitly reports `datahub`, `fixture`, or `unresolved`; an ambiguous source, missing lineage, or failed live query is never represented as catalog proof.
 
 ## 2. Configure the DataHub MCP Server
 
@@ -106,6 +106,35 @@ Live writeback is intentionally disabled. Sending `dry_run: false` returns HTTP 
 4. A post-write re-read of the affected metadata and an audit record.
 
 This prevents an agent from silently changing catalog metadata while still making its recommended fix concrete and reviewable.
+
+## 6. Opt-in live smoke test against a real DataHub Core
+
+Every test in `backend/tests/test_datahub.py` injects a fake DataHub client via `client_factory=`, which is correct for CI: it keeps the suite fast, deterministic, and free of external dependencies. But it also means no test in the default suite ever proves that `DataHubLineageResolver` works against a *real* DataHub SDK client — `client.entities.get`, `client.search.get_urns`, and `client.lineage.get_lineage` calls against an actual GMS.
+
+`backend/tests/test_datahub_live_smoke.py` fills that gap for operators who want that confidence. It is **skipped by default and never runs in CI**: `python -m unittest discover` reports it as `skipped`, not `ok` or `failed`, unless you explicitly opt in. It never imports the DataHub SDK or attempts a network call unless the opt-in environment variable is set.
+
+To run it, first start a local DataHub Core (see section 1, `make core-up`) and confirm GMS is reachable at `http://localhost:8080/health`. Then, from `backend/`:
+
+```bash
+cd backend
+DATAHUB_LIVE_SMOKE=1 DATAHUB_GMS_URL=http://localhost:8080 DATAHUB_GMS_TOKEN=<token> \
+  python -m unittest tests.test_datahub_live_smoke -v
+```
+
+Or, from `datahub/`, use the Makefile convenience target (reads `DATAHUB_GMS_URL`/`DATAHUB_GMS_TOKEN` from your shell or `.env`):
+
+```bash
+cd datahub
+DATAHUB_GMS_URL=http://localhost:8080 DATAHUB_GMS_TOKEN=<token> make smoke
+```
+
+Optional environment variables:
+
+- `DATAHUB_SMOKE_SOURCE_ASSET` — the source asset to resolve lineage for, defaulting to `payments.prod.authorizations` to match the rest of the project's fixtures. Point this at whatever real entity exists in your own local catalog.
+
+The smoke test instantiates a real `DataHubLineageResolver()` (no fake client) and calls `.resolve(...)`, then checks `core_status()` against the real GMS URL. It intentionally does not hard-assert a specific outcome: `resolve(...)` may legitimately return `mode="datahub"` or `mode="unresolved"` depending on what actually exists in your catalog, and `core_status()`'s `reachable` field may legitimately be `False` if your Core is briefly down. What the test proves is that the real SDK call path completes without an unhandled exception, and it logs `resolution.warnings` and the `core_status()` provenance so a human can read exactly what happened. Like everything else in this project, it only performs read-only queries — search, entity retrieval, and lineage traversal — never a mutation.
+
+If `DATAHUB_LIVE_SMOKE=1` is set but `DATAHUB_GMS_URL` is not, the test fails immediately with an actionable message rather than hanging or raising an opaque SDK connection error.
 
 ## References and verification
 

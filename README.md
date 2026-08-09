@@ -42,7 +42,7 @@ The one-page public demo contains six deterministic, synthetic incident stories.
 
 The interactive demo uses [Konsta UI](https://konstaui.com/) v5 with its React iOS theme, plus a custom liquid-glass treatment for translucent cards, blur, and iPhone-style depth. Konsta UI provides the actual `App`, `Page`, `Block`, `Button`, and `Glass` components; it is not just a visual reference.
 
-**What the button does:** it creates a deterministic late-data incident, traces its three downstream assets, and displays the recovery SQL. On GitHub Pages it runs entirely in the browser and does not connect to DataHub. When the site runs locally, it calls Guardian API on port `8090`; that API only verifies the DataHub Core health endpoint on port `8080` before returning the deterministic demo report—it does not yet read or write the DataHub catalog.
+**What the button does:** it creates a deterministic late-data incident, traces its three downstream assets, and displays the recovery SQL. On GitHub Pages it runs entirely in the browser and does not connect to DataHub. When the site runs locally, it calls Guardian API on port `8090`. The default `LINEAGE_RESOLUTION_MODE=fixture` preserves deterministic demo output; set it to `datahub` for a read-only, bounded DataHub SDK traversal or `auto` to use DataHub only when configured. Every scan states whether its evidence came from `datahub`, `fixture`, or an `unresolved` live lookup. The API never writes to the catalog.
 
 **What happens under the hood:** the visible glass panel above the scenarios separates configuration from live state. DataHub Core is the source of the lineage graph; the MCP Server gives agents structured access to schemas, owners, dependencies, and downstream ML assets; Agent Context Kit exposes those tools read-only; and Guardian prepares a dry-run payload that still needs human approval for any write. The public page is explicitly a credential-free simulation, not a claim of a live catalog connection.
 
@@ -178,7 +178,7 @@ docker compose run --rm guardian-api python -m unittest discover -s tests -v
 
 GitHub Actions builds `site/` and deploys it to GitHub Pages at [the public demo URL](https://denzasikora-lab.github.io/ml-lineage-guardian/). All public page assets use relative URLs and work under `/ml-lineage-guardian/`.
 
-The local API is intentionally not represented as publicly deployed. To deploy it, build `backend/` as a container, set `DATAHUB_GMS_URL`, `DATAHUB_GMS_TOKEN`, and a narrow `CORS_ORIGINS` value through the chosen platform’s secret store, then expose `/health` and `/api/scans` through HTTPS.
+The local API is intentionally not represented as publicly deployed. To deploy it, build `backend/` as a container, set `DATAHUB_GMS_URL`, `DATAHUB_GMS_TOKEN`, `LINEAGE_RESOLUTION_MODE`, and a narrow `CORS_ORIGINS` value through the chosen platform’s secret store, then expose `/health` and `/api/scans` through HTTPS.
 
 ## License
 
