@@ -293,6 +293,166 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(served_model_entry["owners"], ["urn:li:corpuser:ml-platform"])
         mock_resolve_lineage.assert_called_once_with("payments.prod.authorizations")
 
+    def _build_datahub_resolution(self) -> tuple:
+        """Shared DataHub-mode fixture reused by the resolver-override tests below.
+
+        Mirrors the evidence used in test_resolved_lineage_overrides_non_freshness_finding
+        so every non-freshness incident type is exercised against the same verified
+        lineage: source -> analytics.payment_velocity_15m -> ml.fraud_risk_v2.
+        """
+        source_urn = "urn:li:dataset:(urn:li:dataPlatform:kafka,payments.prod.authorizations,PROD)"
+        velocity_asset = ResolvedAsset(
+            urn="urn:li:dataset:(urn:li:dataPlatform:hive,analytics.payment_velocity_15m,PROD)",
+            name="analytics.payment_velocity_15m",
+            entity_type="dataset",
+            hops=1,
+            upstream_urn=source_urn,
+            owners=["urn:li:corpuser:data-eng"],
+        )
+        model_asset = ResolvedAsset(
+            urn="urn:li:mlModel:(urn:li:dataPlatform:mlflow,ml.fraud_risk_v2,PROD)",
+            name="ml.fraud_risk_v2",
+            entity_type="mlModel",
+            hops=2,
+            upstream_urn=velocity_asset.urn,
+            owners=["urn:li:corpuser:ml-platform"],
+        )
+        resolution = LineageResolution(
+            mode="datahub",
+            source_asset="payments.prod.authorizations",
+            source_urn=source_urn,
+            assets=[velocity_asset, model_asset],
+            retrieved_at="2026-08-09T00:00:00+00:00",
+        )
+        return resolution, source_urn
+
+    def _assert_resolver_evidence_overrides_finding(self, body: dict, expected_finding_id: str):
+        resolution, source_urn = self._build_datahub_resolution()
+        resolve_lineage_patch = patch("app.main.resolve_lineage", return_value=resolution)
+        mock_resolve_lineage = resolve_lineage_patch.start()
+        self.addCleanup(resolve_lineage_patch.stop)
+
+        response = self.post_scan(body)
+
+        self.assertEqual(response.status_code, 200)
+        report = response.json()
+        self.assertEqual(report["resolution_mode"], "datahub")
+        finding = report["finding"]
+        # The finding is still the incident-specific evaluator; only the
+        # resolver-derived lineage evidence is overridden.
+        self.assertEqual(finding["finding_id"], expected_finding_id)
+        self.assertEqual(
+            finding["lineage_path"],
+            [source_urn, "analytics.payment_velocity_15m", "ml.fraud_risk_v2"],
+        )
+        self.assertEqual(
+            [entry["asset"] for entry in finding["what_breaks"]],
+            ["analytics.payment_velocity_15m", "ml.fraud_risk_v2"],
+        )
+        served_model_entry = next(entry for entry in finding["what_breaks"] if entry["asset"] == "ml.fraud_risk_v2")
+        self.assertEqual(served_model_entry["kind"], "served_model")
+        self.assertEqual(served_model_entry["owners"], ["urn:li:corpuser:ml-platform"])
+        mock_resolve_lineage.assert_called_once_with("payments.prod.authorizations")
+        return finding
+
+    def test_resolved_lineage_overrides_feature_desynchronization_finding(self):
+        finding = self._assert_resolver_evidence_overrides_finding(
+            {
+                "change_type": "feature_desynchronization",
+                "online_feature_value": 7,
+                "offline_feature_value": 18,
+            },
+            "F-02",
+        )
+        # The type's own hardcoded lineage path must not leak through.
+        self.assertNotEqual(
+            finding["lineage_path"],
+            ["warehouse backfill", "analytics.payment_velocity_15m", "ml.fraud_velocity_features", "ml.fraud_risk_v2"],
+        )
+
+    def test_resolved_lineage_overrides_out_of_order_events_finding(self):
+        finding = self._assert_resolver_evidence_overrides_finding(
+            {"change_type": "out_of_order_events", "late_event_minutes": 12},
+            "F-05",
+        )
+        self.assertNotEqual(finding["lineage_path"], LINEAGE_PATH)
+
+    def test_resolved_lineage_overrides_partial_backfill_failure_finding(self):
+        finding = self._assert_resolver_evidence_overrides_finding(
+            {
+                "change_type": "partial_backfill_failure",
+                "requested_backfill_minutes": 120,
+                "completed_backfill_minutes": 77,
+            },
+            "F-04",
+        )
+        self.assertNotEqual(
+            finding["lineage_path"],
+            ["backfill job", "analytics.payment_velocity_15m", "ml.fraud_velocity_features", "online publication"],
+        )
+
+    def test_resolved_lineage_overrides_stale_lineage_metadata_finding(self):
+        finding = self._assert_resolver_evidence_overrides_finding(
+            {
+                "change_type": "stale_lineage_metadata",
+                "catalog_model": "ml.fraud_risk_v2",
+                "deployed_model": "ml.fraud_risk_v3",
+            },
+            "F-06",
+        )
+        self.assertNotEqual(
+            finding["lineage_path"],
+            ["payment pipeline", "ml.fraud_velocity_features", "DataHub catalog: ml.fraud_risk_v2", "served pipeline: ml.fraud_risk_v3"],
+        )
+
+    def test_feature_desynchronization_scan_reports_remediation_details(self):
+        response = self.post_scan(
+            {
+                "change_type": "feature_desynchronization",
+                "online_feature_value": 7,
+                "offline_feature_value": 18,
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        remediation = response.json()["finding"]["remediation"]
+        self.assertEqual(remediation["owner"], "team-ml-platform")
+        self.assertEqual(
+            remediation["configuration_patch"]["features/fraud_velocity.yaml"]["publish_requires"],
+            "online_offline_parity == true",
+        )
+        self.assertIn("paused", remediation["rollback"])
+
+    def test_duplicate_events_scan_reports_remediation_details(self):
+        response = self.post_scan(
+            {
+                "change_type": "duplicate_events",
+                "expected_unique_event_count": 124,
+                "observed_event_count": 248,
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        remediation = response.json()["finding"]["remediation"]
+        self.assertEqual(remediation["owner"], "team-payments-data")
+        self.assertEqual(
+            remediation["configuration_patch"]["pipelines/authorizations.yaml"]["deduplication_key"],
+            "authorization_id",
+        )
+        self.assertIn("unpublished", remediation["rollback"])
+
+    def test_out_of_order_events_scan_reports_remediation_details(self):
+        response = self.post_scan({"change_type": "out_of_order_events", "late_event_minutes": 12})
+
+        self.assertEqual(response.status_code, 200)
+        remediation = response.json()["finding"]["remediation"]
+        self.assertEqual(remediation["owner"], "team-payments-data")
+        self.assertEqual(
+            remediation["configuration_patch"]["pipelines/payment_velocity.yaml"]["allowed_lateness_minutes"],
+            12,
+        )
+        self.assertIn("paused", remediation["rollback"])
+
 
 if __name__ == "__main__":
     unittest.main()
