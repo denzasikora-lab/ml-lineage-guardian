@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { App, Button, Glass, Page } from "konsta/react";
-import { demoScenarios, freshnessChange } from "./scenarios.js";
+import { demoScenarios } from "./scenarios.js";
 
 const apiBase = new URLSearchParams(window.location.search).get("api") || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? `http://${window.location.hostname}:8090` : "");
 const delay = (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
@@ -74,11 +74,13 @@ function apiResult(scenario, finding) {
   };
 }
 
-async function loadFreshnessFinding(scenario) {
-  if (!apiBase) return scenario;
+async function loadScanFinding(scenario) {
+  if (!apiBase || !scenario.change) return scenario;
   try {
-    await fetch(`${apiBase}/api/demo/breaking-change`, { method: "POST" });
-    const response = await fetch(`${apiBase}/api/scans`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(freshnessChange) });
+    if (scenario.id === "freshness-slo-breach") {
+      await fetch(`${apiBase}/api/demo/breaking-change`, { method: "POST" });
+    }
+    const response = await fetch(`${apiBase}/api/scans`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(scenario.change) });
     if (!response.ok) throw new Error("Scan API unavailable");
     return apiResult(scenario, (await response.json()).finding);
   } catch {
@@ -114,7 +116,7 @@ function ScenarioSection({ scenario }) {
       await delay(240);
       setLines((current) => [...current, line]);
     }
-    setResult(scenario.id === "freshness-slo-breach" ? await loadFreshnessFinding(scenario) : scenario);
+    setResult(await loadScanFinding(scenario));
     setRunning(false);
   }
 
